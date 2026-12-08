@@ -1,5 +1,15 @@
 # Slice 4be.4 recording lifecycle
 
+## Manual recording review, December 7, 2026
+
+The reporting warehouse contained completed Receiving, Production and Admin journals. The saved list enumerated the filesystem and gave every row the same title. Admin appeared eighth of 35. Two other runs closed with zero actions. Neither journal identifies the intended role. Independently, the packaged Shipping ribbon opened its form while recording and emitted no Shipping-open observation. Its Close button hid the form without recording the action.
+
+The focused predecessor run passed 18 checks and failed the Shipping-open and frozen-Stop assertions. The regression suite uses the actual Viewer, Shipping ribbon and role controls. It exercises blank titles, same-sequence Resume, confirmation and cancellation, a blocked atomic write, and loss of acknowledgment after publication. The retry must preserve the published bytes. The suite also checks four-role selection after Refresh and reopen, legacy v1/v2 reads and sorting with an empty search. A second behavioral RED found that a Stop during a returning Shipping handler left capture running (50 pass, 1 fail).
+
+The final recording suite on `validation-manual-review-5` passed **53/53** unattended. All four roles produced durable observations and survived Refresh and reopen. Two legacy versions remained selectable. Older tracking policy excluded new Shipping navigation while keeping the recording active and displaying the policy notice. The cold-start check and all five packaged VBA compiles passed. Maintenance counts were 193 duplicate-body groups, 10 literal Application.Run sites and 45 unresolved sites, the same as the preceding Shipping scan.
+
+Receiving replay found a separate compatibility regression: Viewer Stop left a replay-owned recording active (84 pass, 1 failed checkpoint). Restoring the existing immediate Stop for replay-owned captures and retaining review for manual captures passed **104/104** packaged guide/profile/replay checks. These included authoring from the new source, viewing the guide, verifying fresh applied inventory evidence, stopping later dispatch, and preserving the source guide/profile versions. The controller restored settings, preserved all five package hashes and confirmed Excel closed.
+
 ## Current Inventory candidate regression
 
 Last verified2026-10-21 01:43Z. Unchanged product `a9faab9c` candidate
