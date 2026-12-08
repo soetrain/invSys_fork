@@ -104,7 +104,7 @@ function Test-ReceivingRunGuards {
             if($case -ceq 'RecordingStopped'){
                 # Reopening the ordinary Viewer refreshes its recording controls.
                 OpenRecordingViewer
-                if((RecordingControl 'Stop Recording' 'Click') -cne 'DELIVERED'){throw 'Actual recording Stop control unavailable.'}
+                if((RecordingControl 'Stop Recording' 'ReviewClick') -cne 'DELIVERED'){throw 'Actual recording Stop control unavailable.'}
             }elseif($case -ceq 'UserDisabled'){SetOwnRecording $false}else{SetRecordingPolicy $false}
             $business=BusinessPins;$activity=ActivityPins
             [void](RunnerControl 'btnNextRunStep' 'Click')

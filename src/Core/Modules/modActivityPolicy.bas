@@ -8,12 +8,13 @@ Public Function ReadPolicy(ByVal target As WarehouseTarget, ByVal controlId As S
                            Optional ByVal editorProjection As Object = Nothing, _
                            Optional ByRef captureEnabled As Boolean = False, _
                            Optional ByRef sequenceEligible As Boolean = False, _
-                           Optional ByVal requestedVersion As Long = -1) As Boolean
+                           Optional ByVal requestedVersion As Long = -1, Optional ByRef missingShippingNavigation As Boolean = False) As Boolean
     Dim wb As Workbook, candidate As Workbook, headers As ListObject, controls As ListObject
     Dim opened As Boolean, row As Long, selected As Long, number As Long, latest As Long
     Dim seen As Object, rowsSeen As Object, key As String, definition As Object, ids As Variant
     Dim catalogVersion As Long, schemaVersion As Long, users As Collection
     On Error GoTo Failed
+    missingShippingNavigation = False
     If requestedVersion < -1 Then Exit Function
     If Not editorProjection Is Nothing Then editorProjection.RemoveAll
     collect = False: visible = False: version = 0
@@ -102,6 +103,10 @@ Public Function ReadPolicy(ByVal target As WarehouseTarget, ByVal controlId As S
     If rowsSeen.Count <> UBound(ids) - LBound(ids) + 1 Then GoTo CleanExit
     If Not rowsSeen.Exists(controlId) Then
         notice = "Tracking unavailable: the saved policy does not include this control."
+        If catalogVersion < 50 And (controlId = "SHIPPING_OPEN" Or controlId = "SHIPPING_CLOSE") Then
+            missingShippingNavigation = True
+            notice = "Shipping navigation was not recorded. In Admin Event Tracking settings, enable sequence capture for Shipping and Close Shipping and save the updated policy."
+        End If
         GoTo CleanExit
     End If
     version = latest

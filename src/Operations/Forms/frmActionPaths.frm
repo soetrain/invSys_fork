@@ -139,7 +139,7 @@ Private Sub FilterLoadedPaths(ByVal selected As String)
             If CStr(row) <> "" Then
                 If search = "" Or InStr(1, CStr(row), search, vbTextCompare) > 0 Then
                     fields = Split(CStr(row), vbTab)
-                    If UBound(fields) <> 2 Then Err.Raise 5, , "Invalid recording header."
+                    If UBound(fields) < 2 Or UBound(fields) > 3 Then Err.Raise 5, , "Invalid recording header."
                     mPaths.AddItem CStr(fields(0))
                     For index = 1 To 2: mPaths.List(mPaths.ListCount - 1, index) = CStr(fields(index)): Next index
                     If CStr(fields(0)) = selected Then mPaths.ListIndex = mPaths.ListCount - 1

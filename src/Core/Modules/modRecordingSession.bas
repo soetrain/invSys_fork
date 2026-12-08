@@ -16,15 +16,64 @@ Private mPreviousId As String
 Private mPreviousHash As String
 Private mReport As String
 Private mExpectation As Object
+Private mFrozen As Boolean
+Private mFrozenAt As String
+Private mTitle As String
+Private mPurpose As String
+Private mCloseAttempt As Object
 
-Public Function ExecuteCommand(ByVal context As String, ByVal command As String, ByRef report As String) As Boolean
+Public Function ExecuteCommand(ByVal context As String, ByVal command As String, ByRef report As String, Optional ByVal title As String = "", Optional ByVal purpose As String = "") As Boolean
     On Error GoTo Failed
     report = "Recording unavailable: the session or warehouse changed. Reopen Viewer."
     If context = "" Or context <> modActivity.CaptureContext() Or mBusy Then Exit Function
+    If command = "ViewerStop" Or command = "ViewerCancel" Then
+        If Not mActive Or mContext <> context Then report = "No recording is active.": Exit Function
+        If mHeader("SchemaVersion") = 3 Then
+            command = "Freeze"
+        Else
+            command = IIf(command = "ViewerStop", "Stop", "Cancel")
+        End If
+    End If
     Select Case command
-        Case "Start": ExecuteCommand = Start(context, report)
+        Case "Start", "StartManual": ExecuteCommand = Start(context, report, command = "StartManual")
+        Case "Freeze", "Resume", "Save", "Discard", "EditReview"
+            If Not mActive Or mContext <> context Then report = "This recording is no longer active.": Exit Function
+            If mHeader("SchemaVersion") <> 3 Then Exit Function
+            If command = "Freeze" Then
+                If Not mFrozen Then mFrozenAt = modTrainingWire.UtcTimestamp()
+                mFrozen = True
+                report = "Review recording: " & CStr(mCount) & " captured action(s)."
+                ExecuteCommand = True: Exit Function
+            End If
+            If Not mFrozen Then report = "Open recording review first.": Exit Function
+            If command = "EditReview" Then
+                If mCloseAttempt Is Nothing Then mTitle = title: mPurpose = purpose: ExecuteCommand = True
+                Exit Function
+            End If
+            If Not mCloseAttempt Is Nothing Then
+                If command <> "Save" And command <> "Discard" Then report = "Retry the pending save or discard first.": Exit Function
+                If (command = "Save") <> (mCloseAttempt("Lifecycle") = "Stopped") Then report = "Retry the original closing operation first.": Exit Function
+            End If
+            If command = "Resume" Then
+                Dim enabled As Boolean, policyVersion As Long
+                If Not ReadPolicySnapshot(mTarget, enabled, policyVersion, report) Then Exit Function
+                If Not enabled Or policyVersion <> CLng(mHeader("PolicyVersion")) Then report = "Tracking policy changed. Save the frozen evidence or discard this recording.": Exit Function
+                mTitle = title: mPurpose = purpose
+                mFrozen = False: ExecuteCommand = True
+            ElseIf command = "Save" Then
+                If mCloseAttempt Is Nothing Then
+                    mTitle = Trim$(title): mPurpose = Trim$(purpose)
+                    If Not modRecordingModel.ValidDescription(mTitle, mPurpose) Then report = "Enter a title (1-100 characters) and an optional single-line purpose (up to 500 characters).": Exit Function
+                End If
+                If mPending.Count > 0 Then report = "Waiting for the current action to finish. Your draft is paused. Retry Save when the action returns.": Exit Function
+                ExecuteCommand = CloseRun("Stopped", "")
+                report = mReport
+            Else
+                ExecuteCommand = CloseRun("Cancelled", ""): report = mReport
+            End If
         Case "Stop", "Cancel"
             If Not mActive Or mContext <> context Then report = "No recording is active.": Exit Function
+            If mHeader("SchemaVersion") = 3 Then report = "Review this recording to save or discard it.": Exit Function
             If command = "Cancel" Then
                 ExecuteCommand = CloseRun("Cancelled", "")
             ElseIf mPending.Count > 0 Then
@@ -42,7 +91,7 @@ Failed:
     report = "Recording unavailable: the command could not be completed."
 End Function
 
-Private Function Start(ByVal context As String, ByRef report As String) As Boolean
+Private Function Start(ByVal context As String, ByRef report As String, ByVal manual As Boolean) As Boolean
     Dim target As WarehouseTarget, captureEnabled As Boolean, version As Long, tags As New Collection
     If mActive And mContext = context Then report = "A recording is already active.": Exit Function
     If mActive Then Interrupt "SESSION_CHANGED"
@@ -55,7 +104,7 @@ Private Function Start(ByVal context As String, ByRef report As String) As Boole
     mTarget.RuntimeRoot = target.RuntimeRoot: mTarget.HubRoot = target.HubRoot
     mTarget.ConfigPath = target.ConfigPath: mTarget.SourceType = target.SourceType
     Set mHeader = CreateObject("Scripting.Dictionary")
-    mHeader.Add "SchemaVersion", 2&: mHeader.Add "RecordKind", "Recording"
+    mHeader.Add "SchemaVersion", CLng(IIf(manual, 3, 2)): mHeader.Add "RecordKind", "Recording"
     mHeader.Add "ActionPathId", modTrainingWire.NewId(): mHeader.Add "SequenceId", modTrainingWire.NewId()
     mHeader.Add "WarehouseId", mTarget.WarehouseId: mHeader.Add "OriginWarehouseId", mTarget.WarehouseId
     mHeader.Add "CreatedByUserId", modAuth.GetCurrentUserId()
@@ -64,6 +113,7 @@ Private Function Start(ByVal context As String, ByRef report As String) As Boole
     mHeader.Add "BuildIdentity", CStr(ThisWorkbook.CustomDocumentProperties("invSysBuildIdentity").Value)
     mHeader.Add "Name", "Recorded sequence": mHeader.Add "Tags", tags
     mHeader.Add "Instructions", "": mHeader.Add "Method", "Diagnostic"
+    mFrozen = False: mTitle = "": mPurpose = "": Set mCloseAttempt = Nothing
     mContext = context: mCount = 0: mVersion = 0: mPreviousId = "": mPreviousHash = ""
     Set mObservations = New Collection
     Set mExpectation = modExpectationModel.NoneDefinition()
@@ -76,6 +126,21 @@ Private Function Start(ByVal context As String, ByRef report As String) As Boole
     report = mReport
 End Function
 
+Public Function ReviewDetails(ByVal context As String, ByRef title As String, ByRef purpose As String, ByRef summary As String, ByRef pendingCommand As String) As Boolean
+    Dim roles As Object, record As Variant
+    If Not mFrozen Or context <> mContext Or context <> modActivity.CaptureContext() Then Exit Function
+    Set roles = CreateObject("Scripting.Dictionary")
+    For Each record In mObservations
+        roles(CStr(record("SourceRole"))) = True
+    Next record
+    pendingCommand = ""
+    If Not mCloseAttempt Is Nothing Then pendingCommand = IIf(mCloseAttempt("Lifecycle") = "Stopped", "Save", "Discard")
+    title = mTitle: purpose = mPurpose
+    summary = CStr(mCount) & " captured action(s)"
+    If roles.Count > 0 Then summary = summary & " | " & Join(roles.Keys, ", ")
+    ReviewDetails = True
+End Function
+
 Public Function ReadStatus(ByVal context As String, ByRef active As Boolean, ByRef canStart As Boolean) As String
     Dim captureEnabled As Boolean, version As Long, notice As String, target As WarehouseTarget
     On Error GoTo Unavailable
@@ -84,6 +149,7 @@ Public Function ReadStatus(ByVal context As String, ByRef active As Boolean, ByR
     If context = "" Or context <> modActivity.CaptureContext() Then Exit Function
     If mBusy Then ReadStatus = "Recording status is being updated.": Exit Function
     Set target = modNasConnection.GetCurrentTarget()
+    If mActive And mFrozen And mContext = context Then ReadStatus = "Review recording: " & CStr(mCount) & " captured action(s).": Exit Function
     If Not ReadPolicySnapshot(target, captureEnabled, version, notice) Then ReadStatus = notice: Exit Function
     If context <> modActivity.CaptureContext() Then Exit Function
     If mContext = context And mActive Then
@@ -110,7 +176,7 @@ End Function
 Public Sub Prepare(ByVal action As Object, ByVal captureEnabled As Boolean, ByVal eligible As Boolean, ByRef collect As Boolean)
     Dim definition As Object
     action.Add "SequenceId", "": action.Add "Ordinal", 0&: action.Add "CaptureCollected", False
-    If Not mActive Then Exit Sub
+    If Not mActive Or mFrozen Then Exit Sub
     If mContext <> action("Context") Then Interrupt "SESSION_CHANGED": Exit Sub
     If CLng(action("PolicyVersion")) <> CLng(mHeader("PolicyVersion")) Then Interrupt "POLICY_CHANGED": Exit Sub
     If Not captureEnabled Then Interrupt "POLICY_CHANGED": Exit Sub
@@ -127,7 +193,7 @@ Public Sub Prepare(ByVal action As Object, ByVal captureEnabled As Boolean, ByVa
 End Sub
 
 Public Function ActiveFor(ByVal context As String) As Boolean
-    ActiveFor = (mActive And mContext = context)
+    ActiveFor = (mActive And Not mFrozen And mContext = context)
 End Function
 
 ' Private Core reader for the runner; no observation can be supplied by its caller.
@@ -172,6 +238,10 @@ Public Sub Observe(ByVal body As String, ByRef notice As String)
     If record Is Nothing Then GoTo Failed
     If record("SequenceId") <> mHeader("SequenceId") Then Exit Sub
     id = record("RecordId"): activityId = record("ActivityId")
+    If mFrozen Then
+        ' An action accepted before Stop may still be returning from its owner.
+        If record("OutcomeCode") = "REQUESTED" Or Not mPending.Exists(activityId) Then Exit Sub
+    End If
     If mSeen.Exists(id) Then
         If mSeen(id) <> body Then GoTo Failed
         Exit Sub
@@ -182,6 +252,7 @@ Public Sub Observe(ByVal body As String, ByRef notice As String)
         notice = mReport: mActive = False: mBusy = False: Exit Sub
     End If
     mSeen.Add id, body: mObservations.Add record
+    If mFrozen Then mFrozenAt = modTrainingWire.UtcTimestamp()
     If record("OutcomeCode") = "REQUESTED" Then
         mPending.Add activityId, True
     ElseIf mPending.Exists(activityId) Then
@@ -197,6 +268,7 @@ Failed:
 End Sub
 
 Public Sub InterruptContext(ByVal context As String, ByVal reason As String)
+    If mFrozen And reason = "VIEWER_CLOSED" Then Exit Sub
     If context <> "" And context = mContext Then Interrupt reason
 End Sub
 
@@ -209,6 +281,10 @@ End Sub
 
 Public Sub Interrupt(ByVal reason As String)
     If Not mActive Or mBusy Then Exit Sub
+    If mFrozen And reason <> "SESSION_CHANGED" Then Exit Sub
+    If mFrozen Then
+        mFrozen = False: Set mCloseAttempt = Nothing
+    End If
     CloseRun "Incomplete", reason
 End Sub
 
@@ -226,7 +302,12 @@ Private Function CloseRun(ByVal life As String, ByVal reason As String) As Boole
     End If
 Failed:
     If Err.Number <> 0 Then mReport = "Incomplete evidence: recording closure could not be saved."
-    mActive = False: mBusy = False
+    mBusy = False
+    If mFrozen And Not CloseRun Then
+        mReport = mReport & " Draft retained in this Excel session. Retry the closing operation."
+        Exit Function
+    End If
+    mFrozen = False: mActive = False: Set mCloseAttempt = Nothing
     modExpectationDraft.DiscardRecording
     Set mExpectation = Nothing
 End Function
@@ -244,6 +325,17 @@ Private Function AppendEntry(ByVal kind As String, ByVal life As String, ByVal r
         model.Add "ExpectedConclusion", mExpectation
     Else
         model.Add "ExpectedConclusion", modExpectationModel.NoneDefinition()
+    End If
+    If kind = "Close" And mFrozen Then
+        If mCloseAttempt Is Nothing Then
+            If life = "Stopped" Then
+                model("Name") = mTitle: model("Instructions") = mPurpose
+                model("CreatedAtUTC") = mFrozenAt
+            End If
+            Set mCloseAttempt = model
+        Else
+            Set model = mCloseAttempt
+        End If
     End If
     AppendEntry = modRecordingJournal.Append(mTarget, model, hash, mReport)
     If AppendEntry Then

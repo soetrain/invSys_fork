@@ -2,13 +2,24 @@ Attribute VB_Name = "modRecordingModel"
 Option Explicit
 Option Private Module
 
+Public Function ValidDescription(ByVal title As String, ByVal purpose As String) As Boolean
+    Dim value As String, i As Long, code As Long
+    If Len(Trim$(title)) = 0 Or Len(title) > 100 Or Len(purpose) > 500 Then Exit Function
+    value = title & purpose
+    For i = 1 To Len(value)
+        code = AscW(Mid$(value, i, 1)) And &HFFFF&
+        If code < 32 Or (code >= 127 And code <= 159) Then Exit Function
+    Next i
+    ValidDescription = True
+End Function
+
 Public Function Validate(ByVal target As WarehouseTarget, ByVal model As Object) As Boolean
     Dim field As Variant, record As Variant, kind As String, life As String, seen As Object
     Dim fields As String, numbers As String, value As String
     On Error GoTo Invalid
     fields = "|SchemaVersion|RecordKind|RecordType|RecordId|ActionPathId|SequenceId|Version|PreviousRecordId|PreviousSha256|Lifecycle|ReasonCode|ActionCount|CreatedByUserId|CreatedAtUTC|WarehouseId|OriginWarehouseId|PolicyVersion|CatalogVersion|PackageSetVersion|BuildIdentity|Name|Tags|Instructions|Method|Observations|"
     numbers = "|SchemaVersion|Version|ActionCount|PolicyVersion|CatalogVersion|"
-    If model("SchemaVersion") = 2 Then
+    If model("SchemaVersion") = 2 Or model("SchemaVersion") = 3 Then
         fields = fields & "ExpectedConclusion|"
         If model.Count <> 26 Then Exit Function
     ElseIf model.Count <> 25 Then
@@ -27,7 +38,7 @@ Public Function Validate(ByVal target As WarehouseTarget, ByVal model As Object)
             If VarType(model(field)) <> vbString Then Exit Function
         End If
     Next field
-    If model("SchemaVersion") <> 1 And model("SchemaVersion") <> 2 Then Exit Function
+    If model("SchemaVersion") <> 1 And model("SchemaVersion") <> 2 And model("SchemaVersion") <> 3 Then Exit Function
     If model("RecordKind") <> "Recording" Then Exit Function
     If model("WarehouseId") <> target.WarehouseId Or model("OriginWarehouseId") <> target.WarehouseId Then Exit Function
     For Each field In Array("RecordId", "ActionPathId", "SequenceId")
@@ -39,9 +50,14 @@ Public Function Validate(ByVal target As WarehouseTarget, ByVal model As Object)
     If model("PolicyVersion") < 0 Or model("CatalogVersion") < 1 Or model("CatalogVersion") > modActivityCatalog.CATALOG_VERSION Then Exit Function
     If model("CreatedByUserId") = "" Or Not modTrainingWire.ValidUtcTimestamp(CStr(model("CreatedAtUTC"))) Then Exit Function
     If model("PackageSetVersion") = "" Or model("BuildIdentity") = "" Then Exit Function
-    If model("Name") <> "Recorded sequence" Or model("Method") <> "Diagnostic" Or model("Instructions") <> "" Or model("Tags").Count <> 0 Then Exit Function
+    If model("Method") <> "Diagnostic" Or model("Tags").Count <> 0 Then Exit Function
+    If model("SchemaVersion") = 3 And model("Lifecycle") = "Stopped" Then
+        If Not ValidDescription(CStr(model("Name")), CStr(model("Instructions"))) Then Exit Function
+    ElseIf model("Name") <> "Recorded sequence" Or model("Instructions") <> "" Then
+        Exit Function
+    End If
     kind = model("RecordType"): life = model("Lifecycle")
-    If model("SchemaVersion") = 2 And kind <> "Close" Then
+    If model("SchemaVersion") >= 2 And kind <> "Close" Then
         If model("ExpectedConclusion")("TerminalKind") <> "None" Then Exit Function
     End If
     If model("Version") = 1 Then

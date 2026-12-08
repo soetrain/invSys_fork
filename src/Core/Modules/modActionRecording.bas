@@ -2,8 +2,12 @@ Attribute VB_Name = "modActionRecording"
 Option Explicit
 
 ' D18 public cross-project boundary: primitives only; Core owns no form.
-Public Function Control(ByVal context As String, ByVal command As String, ByRef report As String) As Boolean
-    Control = modRecordingSession.ExecuteCommand(context, command, report)
+Public Function Control(ByVal context As String, ByVal command As String, ByRef report As String, Optional ByVal title As String = "", Optional ByVal purpose As String = "") As Boolean
+    Control = modRecordingSession.ExecuteCommand(context, command, report, title, purpose)
+End Function
+
+Public Function ReviewDetails(ByVal context As String, ByRef title As String, ByRef purpose As String, ByRef summary As String, ByRef pendingCommand As String) As Boolean
+    ReviewDetails = modRecordingSession.ReviewDetails(context, title, purpose, summary, pendingCommand)
 End Function
 
 Public Function Status(ByVal context As String, ByRef active As Boolean, ByRef canStart As Boolean) As String

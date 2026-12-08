@@ -644,6 +644,7 @@ Public Sub BtnOpenShipmentsForm()
     Dim preferredWorkbookName As String
     Dim workbookName As String
 
+    Dim activityId As String, trackingNotice As String, outcome As String
     launcherStage = "capability"
     If Not modRoleUiAccess.RequireCurrentUserCapabilityCached("SHIP_POST") Then Exit Sub
 
@@ -653,6 +654,8 @@ Public Sub BtnOpenShipmentsForm()
         preferredWorkbookName = Application.ActiveWorkbook.Name
     End If
 
+    activityId = modActivity.BeginAction("SHIPPING_OPEN", launchContext, trackingNotice)
+    outcome = "FAILED"
     launcherStage = "resolve or provision Shipping workbook"
     If Not modOperationsPrimitiveBridge.OpenOrCreateCurrentRoleOperatorWorkbook( _
             preferredWorkbookName, "SHIPPING", workbookName, repairReport) Then
@@ -710,6 +713,9 @@ Public Sub BtnOpenShipmentsForm()
     launcherStage = "show Shipping form"
     If Not mShipmentsLauncherForm.Visible Then
         mShipmentsLauncherForm.Show vbModeless
+        outcome = "OPENED"
+    Else
+        outcome = "REUSED"
     End If
     GoTo CleanExit
 
@@ -721,6 +727,8 @@ CleanExit:
     ClearSystemClipboardShipping
     If quietStarted Then modUiQuiet.EndQuietUi
     On Error GoTo 0
+    If activityId <> "" Then modActivity.FinishAction activityId, outcome, trackingNotice
+    If trackingNotice <> "" And messageText = "" Then Application.StatusBar = trackingNotice
     If Trim$(messageText) <> "" Then MsgBox messageText, vbExclamation, "invSys Shipments"
 End Sub
 

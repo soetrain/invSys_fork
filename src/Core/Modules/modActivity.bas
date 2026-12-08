@@ -36,7 +36,7 @@ End Function
 Public Function BeginAction(ByVal controlId As String, ByVal capturedContext As String, _
                             Optional ByRef notice As String = "") As String
     Dim target As WarehouseTarget, definition As Object, action As Object, id As String
-    Dim captureEnabled As Boolean, sequenceEligible As Boolean
+    Dim captureEnabled As Boolean, sequenceEligible As Boolean, missingShippingNavigation As Boolean
     Dim version As Long, collect As Boolean, visible As Boolean, current As String, key As Variant
     On Error GoTo Failed
     notice = ""
@@ -49,7 +49,8 @@ Public Function BeginAction(ByVal controlId As String, ByVal capturedContext As 
     If definition Is Nothing Then notice = "Tracking unavailable: the control is unregistered.": Exit Function
     mBusy = True
     Set target = modNasConnection.GetCurrentTarget()
-    If Not modActivityPolicy.ReadPolicy(target, controlId, version, collect, visible, notice, Nothing, captureEnabled, sequenceEligible) Then
+    If Not modActivityPolicy.ReadPolicy(target, controlId, version, collect, visible, notice, Nothing, captureEnabled, sequenceEligible, -1, missingShippingNavigation) Then
+        If missingShippingNavigation Then GoTo CleanExit
         modRecordingSession.Interrupt "TRACKING_UNAVAILABLE": GoTo CleanExit
     End If
     If Not collect And Not modRecordingSession.ActiveFor(current) Then GoTo CleanExit

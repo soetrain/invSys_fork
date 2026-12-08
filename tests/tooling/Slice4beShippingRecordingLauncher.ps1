@@ -1,5 +1,16 @@
 # Exercise the generated Operations ribbon while the Events viewer owns a recording.
 function Install-ShippingRecordingLauncherProbe {
+    . (Join-Path $PSScriptRoot 'Slice4beGuideDraft.ps1')
+    Install-GuideDraftProbe
+    . (Join-Path $PSScriptRoot 'Slice4beRecordingReader.ps1')
+    Test-Slice4beRecordingReader $null $null $true
+    $core=$packages['invSys.Core.xlam'].VBProject
+    $journal=$core.VBComponents.Item('modRecordingJournal').CodeModule
+    $anchor=@(1..$journal.CountOfLines | Where-Object {$journal.Lines($_,1).Trim() -ceq 'Name pending As path'})
+    if($anchor.Count -ne 1){throw 'Cannot locate atomic journal publication in disposable Core'}
+    $journal.InsertLines($anchor[0]+1,'    If TestLoseCloseAck And model("RecordType") = "Close" Then TestLoseCloseAck = False: Exit Function')
+    $journal.InsertLines($journal.CountOfDeclarationLines+1,'Public TestLoseCloseAck As Boolean')
+    $core.VBComponents.Item('modActionRecording').CodeModule.AddFromString("Public Sub TestLoseNextCloseAck()`r`n    modRecordingJournal.TestLoseCloseAck = True`r`nEnd Sub")
     $project=$packages['invSys.Operations.xlam'].VBProject
     $control=$project.VBComponents.Add(2)
     $control.Name='TestShippingRibbonControl'
@@ -29,6 +40,11 @@ End Function
     if($matches.Count -ne 1){throw 'Shipping launcher presentation anchor unavailable'}
     $module.ReplaceLine($matches[0],'    If Len(messageText) Then TestShippingNotice = launcherStage & "|" & CStr(errorNumber)')
     $module.InsertLines($module.CountOfDeclarationLines+1,"Private TestShippingNotice As String, TestSurfaceFailures As Long, TestDelivered As Long, TestLoseSession As Boolean, TestDecoy As Workbook")
+    $module.InsertLines($module.CountOfDeclarationLines+1,'Private TestFreezeAtLaunch As Boolean')
+    $stage=@(1..$module.CountOfLines|Where-Object {$module.Lines($_,1).Trim() -ceq 'launcherStage = "resolve or provision Shipping workbook"'})
+    if($stage.Count -ne 1){throw 'Shipping navigation stage unavailable'}
+    $module.InsertLines($stage[0]+1,'    If TestFreezeAtLaunch Then TestFreezeAtLaunch = False: modInventoryViewer.RecordingControlForTest "Stop Recording", "Click"')
+    $module.AddFromString("Public Sub TestFreezeDuringNextLaunch()`r`n    TestFreezeAtLaunch = True`r`nEnd Sub")
     $read=$module.ProcBodyLine('ShipmentsWorksheetForWorkbook',0)
     $module.InsertLines($read+1,'    TestDisconnectSurfaceRead')
     $module.AddFromString(@'
@@ -67,9 +83,11 @@ function Test-ShippingRecordingLauncher($Fixture) {
     $auth=$excel.Workbooks.Open((Join-Path $Fixture.Root ($Fixture.Warehouse+'.invSys.Auth.xlsb')),0,$false)
     try {
         $caps=Table $auth 'tblCapabilities'
-        $row=$caps.ListRows.Add()
-        foreach($field in @{UserId='config-reader';Capability='SHIP_POST';WarehouseId=$Fixture.Warehouse;StationId='S1';Status='Active'}.GetEnumerator()){
-            $row.Range.Cells.Item(1,$caps.ListColumns.Item($field.Key).Index).Value2=$field.Value
+        foreach($capability in 'SHIP_POST','PROD_POST','RECEIVE_POST'){
+            $row=$caps.ListRows.Add()
+            foreach($field in @{UserId='config-reader';Capability=$capability;WarehouseId=$Fixture.Warehouse;StationId='S1';Status='Active'}.GetEnumerator()){
+                $row.Range.Cells.Item(1,$caps.ListColumns.Item($field.Key).Index).Value2=$field.Value
+            }
         }
         $auth.Save()
     } finally {$auth.Close($false)}
@@ -91,15 +109,24 @@ function Test-ShippingRecordingLauncher($Fixture) {
             }else{
                 Check ("ShippingRecording.$case.OpenedCapturedWorkbook") ($op.Count -eq 1 -and $result -ceq $op[0].FullName)
             }
+            if($case -ne 'Persistent'){
+                [void](Run 'invSys.Operations.xlam' 'modInventoryViewer.GuideDraftControlForTest' @('frmShipmentsTally','btnClose','Click',''))
+            }
             Check ("ShippingRecording.$case.ExactReadFailures") ([int](Run 'invSys.Operations.xlam' 'modTS_Shipments.TestShippingReadFaultCount') -eq $failures)
             if($result -match '^([^|]+)\|(-?\d+)$'){Write-Output ($case+' launcher stage and error: '+$result)}
             Check ("ShippingRecording.$case.RecordingStillActive") ((RecordingControl 'Stop Recording') -ceq 'True|True')
             [void](Run 'invSys.Operations.xlam' 'modTS_Shipments.TestCloseShippingLauncher')
         }
-        Check 'ShippingRecording.StopDeliveredAfterOpen' ((RecordingControl 'Stop Recording' 'Click') -ceq 'DELIVERED')
+        Check 'ShippingRecording.StopDeliveredAfterOpen' ((RecordingControl 'Stop Recording' 'ReviewClick') -ceq 'DELIVERED')
         $hostBook.Activate()
+        $records=@(Get-ChildItem -LiteralPath $journalRoot -Filter '*.json' -File | ForEach-Object { Get-Content -Raw -LiteralPath $_.FullName | ConvertFrom-Json })
+        Check 'ManualRecording.ShippingOpenObserved' (@($records | Where-Object { $_.RecordType -eq 'Observation' -and $_.Observations[0].ControlId -eq 'SHIPPING_OPEN' -and $_.Observations[0].OutcomeCode -eq 'OPENED' }).Count -eq 2)
+        Check 'ManualRecording.StopHoldsDraftBeforeClose' (@($records | Where-Object RecordType -eq 'Close').Count -eq 0)
+        . (Join-Path $PSScriptRoot 'Slice4beManualRecordingReview.ps1')
+        Test-ManualRecordingReview $Fixture $records
         $result=[string](Run 'invSys.Operations.xlam' 'modTS_Shipments.TestShippingRibbonEntry' @(2,$true))
         Check 'ShippingRecording.ChangedSessionCannotRetryOrShow' ($result -ceq 'resolve Shipping surface|-2147418105' -and [int](Run 'invSys.Operations.xlam' 'modTS_Shipments.TestShippingReadFaultCount') -eq 1)
+        Test-ManualRecordingOldPolicy $Fixture
     } finally {
         [void](Run 'invSys.Operations.xlam' 'modTS_Shipments.TestCloseShippingLauncher')
         CloseRecordingViewer

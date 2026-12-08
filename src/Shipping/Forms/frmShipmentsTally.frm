@@ -2310,7 +2310,11 @@ Private Function LockedShipmentQtyForShippable(ByVal packageSystemKey As String,
 End Function
 
 Private Sub mBtnClose_Click()
+    Dim activityId As String, notice As String
+    If mActivityContext <> "" And mActivityContext = modActivity.CaptureContext() Then activityId = modActivity.BeginAction("SHIPPING_CLOSE", mActivityContext, notice)
     Me.Hide
+    If activityId <> "" Then modActivity.FinishAction activityId, "CLOSED", notice
+    If notice <> "" Then Application.StatusBar = notice
 End Sub
 
 

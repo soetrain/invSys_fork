@@ -14,6 +14,7 @@ Private mBindings As Collection
 Private mStatus As MSForms.Label
 Private mContext As String
 Private mRendering As Boolean
+Private mReview As frmRecordingReview
 Private WithEvents mExpectationButton As MSForms.CommandButton
 
 Public Sub Initialize(ByVal form As Object)
@@ -36,6 +37,8 @@ End Sub
 Public Sub BindContext(ByVal context As String)
     If mContext <> "" And mContext <> context Then
         CloseEditor
+        If Not mReview Is Nothing Then Unload mReview
+        Set mReview = Nothing
         modActionRecording.ContextClosed mContext
     End If
     mContext = context
@@ -44,7 +47,15 @@ End Sub
 
 Public Sub Execute(ByVal command As String)
     Dim report As String, succeeded As Boolean
-    succeeded = modActionRecording.Control(mContext, command, report)
+    Select Case command
+        Case "Start": succeeded = modActionRecording.Control(mContext, "StartManual", report)
+        Case "Stop", "Cancel"
+            succeeded = modActionRecording.Control(mContext, "Viewer" & command, report)
+            If succeeded And Left$(report, 17) = "Review recording:" Then
+                If mReview Is Nothing Then Set mReview = New frmRecordingReview
+                mReview.OpenFor Me, mContext, command = "Cancel"
+            End If
+    End Select
     Render
     If Not succeeded Then mStatus.Caption = report: mStatus.ControlTipText = report
 End Sub
@@ -57,7 +68,7 @@ Public Sub Render()
     mStatus.Caption = modActionRecording.Status(mContext, active, canStart)
     mStatus.ControlTipText = mStatus.Caption
     mButtons("Start").Enabled = canStart
-    mButtons("Stop").Enabled = active
+    mButtons("Stop").Enabled = active Or Left$(mStatus.Caption, 17) = "Review recording:"
     mButtons("Cancel").Enabled = active
     mExpectationButton.Enabled = active
     If Not active Then CloseEditor
@@ -83,6 +94,8 @@ Public Sub Disconnect()
     Dim binding As cRecordingButton
     If mBindings Is Nothing Then Exit Sub
     CloseEditor
+    If Not mReview Is Nothing Then Unload mReview
+    Set mReview = Nothing
     modActionRecording.ContextClosed mContext
     For Each binding In mBindings: binding.Disconnect: Next binding
     Set mBindings = Nothing: Set mButtons = Nothing: Set mStatus = Nothing

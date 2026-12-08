@@ -3,9 +3,12 @@ Option Explicit
 Option Private Module
 
 ' Definitions describe owner facts; they never execute a Shipping command.
-Public Function Control(ByVal controlId As String, Optional ByVal version As Long = 9) As Object
+Public Function Control(ByVal controlId As String, Optional ByVal version As Long = modActivityCatalog.CATALOG_VERSION) As Object
     Dim caption As String, record As Object
     Select Case controlId
+        Case "SHIPPING_OPEN", "SHIPPING_CLOSE"
+            If version < 50 Then Exit Function
+            caption = IIf(controlId = "SHIPPING_OPEN", "Shipping", "Close Shipping")
         Case "SHIPPING_ADD": caption = "Add"
         Case "SHIPPING_UPDATE": caption = "Update Row"
         Case "SHIPPING_REMOVE": caption = "Remove"
@@ -21,6 +24,7 @@ Public Function Control(ByVal controlId As String, Optional ByVal version As Lon
     record.Add "ControlId", controlId
     record.Add "OwnerId", "SHIPPING_WORKFLOW"
     record.Add "Class", "Command"
+    If controlId = "SHIPPING_OPEN" Or controlId = "SHIPPING_CLOSE" Then record("Class") = "Navigation"
     record.Add "Role", "Shipping"
     record.Add "Caption", caption
     record.Add "Surface", "Operations > Shipping"
@@ -48,6 +52,20 @@ Public Function Outcome(ByVal controlId As String, ByVal code As String) As Obje
     Set definition = Control(controlId)
     If definition Is Nothing Then Exit Function
     severity = "Info": effect = "Unknown"
+    If definition("Class") = "Navigation" Then
+        Select Case code
+            Case "REQUESTED": message = "Shipping form navigation requested."
+            Case "OPENED", "REUSED"
+                If controlId <> "SHIPPING_OPEN" Then Exit Function
+                message = "Shipping form is open."
+            Case "CLOSED"
+                If controlId <> "SHIPPING_CLOSE" Then Exit Function
+                message = "Shipping form dismissed."
+            Case "FAILED": severity = "Error": message = "Shipping form navigation failed."
+            Case Else: Exit Function
+        End Select
+        GoTo BuildOutcome
+    End If
     Select Case code
         Case "REQUESTED"
             message = "Shipping action requested."
@@ -84,6 +102,7 @@ Public Function Outcome(ByVal controlId As String, ByVal code As String) As Obje
         nextStep = Replace(nextStep, "Shipping", "Boxing")
         If code = "REJECTED" Then message = "Boxing validation stopped the action before submission or mutation."
     End If
+BuildOutcome:
     Set record = CreateObject("Scripting.Dictionary")
     record.Add "EventCode", definition("CodePrefix") & code
     record.Add "OutcomeCode", code

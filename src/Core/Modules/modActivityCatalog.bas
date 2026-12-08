@@ -2,10 +2,16 @@ Attribute VB_Name = "modActivityCatalog"
 Option Explicit
 Option Private Module
 
-Public Const CATALOG_VERSION As Long = 49
+Public Const CATALOG_VERSION As Long = 50
 
 Public Function ControlIds(Optional ByVal version As Long = CATALOG_VERSION) As Variant
     Dim ids As Variant, added As Variant, index As Long, offset As Long
+    If version = 50 Then
+        ids = ControlIds(49)
+        ReDim Preserve ids(LBound(ids) To UBound(ids) + 2)
+        ids(UBound(ids) - 1) = "SHIPPING_OPEN": ids(UBound(ids)) = "SHIPPING_CLOSE"
+        ControlIds = ids: Exit Function
+    End If
     If version = 48 Or version = 49 Then
         ids = ControlIds(version - 1)
         ReDim Preserve ids(LBound(ids) To UBound(ids) + 1)

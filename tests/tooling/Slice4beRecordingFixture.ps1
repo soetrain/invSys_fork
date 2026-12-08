@@ -1,5 +1,12 @@
 # Shared recording fixture helpers; same handlers and journal assertions in both controllers.
 function RecordingControl([string]$Caption,[string]$Operation='State') {
+    # Existing guide/reader fixtures request a completed recording. The manual
+    # review suite drives each review button itself, including failed saves.
+    if($Operation -eq 'ReviewClick'){$Operation='Click'}
+    elseif($Operation -eq 'Click'){
+        if($Caption -eq 'Stop Recording'){$Operation='Save fixture recording'}
+        if($Caption -eq 'Cancel Recording'){$Operation='Confirm fixture cancellation'}
+    }
     [string](Run 'invSys.Operations.xlam' 'modInventoryViewer.RecordingControlForTest' @($Caption,$Operation))
 }
 function RecordingStatus { [string](Run 'invSys.Operations.xlam' 'modInventoryViewer.RecordingStatusForTest') }
@@ -108,7 +115,7 @@ function JournalFact([string]$Sequence,[string]$Type,[int]$Count,[string]$Lifecy
     # D18 retains schema-1 reads while requiring new schema-2 writes separately.
     # Keep these lifecycle/identity facts applicable to both supported envelopes.
     $supportedSchema=$record.SchemaVersion -eq 1
-    if($record.SchemaVersion -eq 2 -and $null -ne $record.PSObject.Properties['ExpectedConclusion']){
+    if($record.SchemaVersion -in 2,3 -and $null -ne $record.PSObject.Properties['ExpectedConclusion']){
         $definition=$record.ExpectedConclusion
         $supportedSchema=$definition.SchemaVersion -eq 1 -and
             $definition.TerminalKind -cin @('None','CommandCompleted','SourceEventsApplied')

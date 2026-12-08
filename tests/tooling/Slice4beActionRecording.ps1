@@ -62,6 +62,25 @@ End Function
     $manager.AddFromString(@'
 Public Function RecordingControlForTest(ByVal caption As String, ByVal operation As String) As String
     If mInventoryViewer Is Nothing Then Err.Raise 5, , "Recording fixture Viewer is not open."
+    Dim review As Object, delivered As String
+    If operation = "Save fixture recording" Or operation = "Confirm fixture cancellation" Then
+        delivered = mInventoryViewer.RecordingControlForTest(caption, "Click")
+        If delivered <> "DELIVERED" Then RecordingControlForTest = delivered: Exit Function
+        For Each review In VBA.UserForms
+            If TypeName(review) = "frmRecordingReview" Then
+                If Not review.Visible Then Exit For
+                If operation = "Save fixture recording" Then
+                    review.Controls("txtRecordingTitle").Value = "Recorded sequence"
+                    review.Controls("btnReviewSave").Value = True
+                Else
+                    review.Controls("btnReviewDiscard").Value = True
+                End If
+                If Not review.Visible Then RecordingControlForTest = "DELIVERED"
+                Exit Function
+            End If
+        Next review
+        Exit Function
+    End If
     RecordingControlForTest = mInventoryViewer.RecordingControlForTest(caption, operation)
 End Function
 Public Function RecordingStatusForTest() As String
