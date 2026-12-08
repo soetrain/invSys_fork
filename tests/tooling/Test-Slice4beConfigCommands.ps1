@@ -313,6 +313,7 @@ param(
     [switch]$CheckShippingActivity,
     [switch]$CheckShippingRecording,
     [switch]$ShippingRecordingLauncherOnly,
+    [switch]$ShippingRecordingReopenOnly,
     [switch]$CheckBoxingActivity,
     [switch]$CheckOwnerCommandCompletion,
     [switch]$OwnerCommandCompletionOnly,
@@ -343,6 +344,7 @@ param(
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+if($ShippingRecordingReopenOnly){$ShippingRecordingLauncherOnly=$true}
 if($AdminInventoryReceiptScenarioForTest -ne ''){
     if(-not $AdminInventoryEditReceiptPhasesOnly -or $AdminInventoryEditBindingsOnly -or
         $AdminInventoryEditReceiptAllOnly -or $PSBoundParameters['AdminInventoryEditOwnershipOnly']){

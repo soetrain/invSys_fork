@@ -1,5 +1,15 @@
 # Plan 022 Slice 4be.4 Shipping recording evidence
 
+## Recurrent Shipping launcher disconnect, December 8, 2026
+
+The operator reported HRESULT 80010007 during Start Recording → Shipping. After the dialog closed, the running add-in could read both tables on ShippingBackend. A pristine cold lookup on a read-only copy also succeeded. The exact COM object that disconnected in the live click was unavailable for inspection.
+
+Packaged tests exercised the generated Operations ribbon with a real active recording. A native title-bar close and reopen passed on the predecessor. A disconnected optional sheet code-name read and a disconnected cached form each reproduced the reported surface-stage error (9 PASS / 2 FAIL). Correcting those paths exposed a third failure when the launcher searched unrelated table collections despite the required tables being available on ShippingBackend (13 PASS / 1 FAIL). The corrected lookup starts on the owning backend sheet and retains the legacy fallback. Form replacement rechecks the captured session and workbook.
+
+The final candidate is `deploy/validation-shipping-surface-03`. All five pristine add-ins compiled and Operations passed a cold start. The focused packaged callback and surface run passed 16/16, including refusal with one required table missing and compatibility with a renamed staging tab identified by its VBA code name. The packaged recording regression passed 53/53, including a persistent required-read disconnect, session change, review/save/resume/discard and Shipping observation through reopen. Both runs finished unattended, closed Excel, restored settings and preserved the five package hashes. The static launcher contracts passed 24/24. The refreshed maintenance inventory counts 10 literal and 45 unresolved dynamic calls. Duplicate body candidates fell from 193 to 192 and the largest Shipping module held at 22,379 lines.
+
+## Prior Shipping recording qualification
+
 Last verified 2026-09-14: **40/40 recording checks pass** on the unchanged
 candidate. The complete standard-order route reports **1009 PASS / seven existing
 D8-A FAIL**, with no harness exception or duplicate check identity. All 1016

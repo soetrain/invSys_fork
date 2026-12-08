@@ -387,19 +387,6 @@ Private Function ResolveShippingWorkbook(Optional ByVal preferredWb As Workbook 
 
 End Function
 
-Private Function WorkbookSheetExistsShipping(ByVal wb As Workbook, ByVal nameOrCode As String) As Worksheet
-    Dim ws As Worksheet
-
-    If wb Is Nothing Then Exit Function
-    For Each ws In wb.Worksheets
-        If StrComp(ws.Name, nameOrCode, vbTextCompare) = 0 _
-           Or StrComp(ws.CodeName, nameOrCode, vbTextCompare) = 0 Then
-            Set WorkbookSheetExistsShipping = ws
-            Exit Function
-        End If
-    Next ws
-End Function
-
 Private Sub ArrangeShippingSurface(ByVal wb As Workbook)
     Dim ws As Worksheet
     Dim loBuilder As ListObject
@@ -695,6 +682,8 @@ Public Sub BtnOpenShipmentsForm()
         End If
     End If
 
+    launcherStage = "check Shipping form binding"
+    If Not modShippingFormContext.IsCurrent(wb, launchContext, messageText) Then GoTo CleanExit
     If Not modShippingFormContext.CanReuse(mShipmentsLauncherForm) _
        Or mShipmentsAutoSyncForm Is Nothing _
        Or StrComp(mShipmentsLauncherWorkbookName, wb.Name, vbTextCompare) <> 0 Then
@@ -733,11 +722,22 @@ CleanExit:
 End Sub
 
 Public Function HasLauncherTables(ByVal wb As Workbook) As Boolean
-    Dim ws As Worksheet
-    Set ws = ShipmentsWorksheetForWorkbook(wb)
-    If ws Is Nothing Then Exit Function
+    Dim ws As Worksheet, lookup As String
+    On Error GoTo ReadFailed
+    If wb Is Nothing Then Exit Function
+    lookup = "locating ShippingBackend"
+    Set ws = NamedShippingSheet(wb, "ShippingBackend")
+    If ws Is Nothing Then
+        lookup = "locating the Shipping staging sheet"
+        Set ws = ShipmentsWorksheetForWorkbook(wb)
+    End If
+    lookup = "reading " & TABLE_SHIPMENTS
     If GetListObject(ws, TABLE_SHIPMENTS) Is Nothing Then Exit Function
+    lookup = "reading " & TABLE_NOTSHIPPED
     HasLauncherTables = Not GetListObject(ws, TABLE_NOTSHIPPED) Is Nothing
+    Exit Function
+ReadFailed:
+    Err.Raise Err.Number, Err.Source, "While " & lookup & ": " & Err.Description
 End Function
 
 Public Function RunShippingStatusAnchorTest() As String

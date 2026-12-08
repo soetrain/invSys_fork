@@ -2,13 +2,14 @@ Attribute VB_Name = "modShippingFormContext"
 Option Explicit
 
 ' This local UI binding is independent of optional collection or its storage.
+Private Const RPC_E_SERVER_DIED As Long = &H80010007
+
 Public Function LauncherError(ByVal stage As String, ByVal number As Long, ByVal source As String, ByVal description As String) As String
     LauncherError = "SHIPMENTS failed [Stage=" & Trim$(stage) & "; Err.Number=" & CStr(number) & _
                     "; Err.Source=" & modOperationsInit.SanitizeLauncherErrorSource(source) & "]: " & description
 End Function
 
 Public Function LauncherSurfaceReady(ByVal original As Workbook, ByVal workbookName As String, ByVal context As String) As Boolean
-    Const RPC_E_SERVER_DIED As Long = &H80010007
     Dim current As Workbook, notice As String
     On Error GoTo ReadFailed
     LauncherSurfaceReady = modTS_Shipments.HasLauncherTables(original)
@@ -62,8 +63,13 @@ Denied:
 End Function
 
 Public Function CanReuse(ByVal form As frmShipmentsTally) As Boolean
-    If form Is Nothing Then Exit Function
+    If Not modOperationsFormLifetime.IsLoaded(form) Then Exit Function
+    On Error GoTo Unavailable
     CanReuse = form.HasCurrentContext()
+    Exit Function
+Unavailable:
+    If Err.Number <> RPC_E_SERVER_DIED Then Err.Raise Err.Number, Err.Source, Err.Description
+    ' A disconnected optional form cannot supply a binding. Recreate it on the captured workbook.
 End Function
 
 ' Explicit relaunch creates a new binding; it never renews an old form's session.
@@ -71,7 +77,7 @@ Public Function CreateBoundForm(ByVal operatorWb As Workbook, _
                                 ByVal previous As frmShipmentsTally, _
                                 ByVal preserveActiveRows As Boolean) As frmShipmentsTally
     Dim fresh As frmShipmentsTally
-    If Not previous Is Nothing Then Unload previous
+    If modOperationsFormLifetime.IsLoaded(previous) Then Unload previous
     Set fresh = New frmShipmentsTally
     fresh.SetOperatorWorkbook operatorWb
     fresh.InitializeFromShipping preserveActiveRows

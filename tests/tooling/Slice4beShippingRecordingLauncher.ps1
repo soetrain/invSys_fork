@@ -45,7 +45,33 @@ End Function
     if($stage.Count -ne 1){throw 'Shipping navigation stage unavailable'}
     $module.InsertLines($stage[0]+1,'    If TestFreezeAtLaunch Then TestFreezeAtLaunch = False: modInventoryViewer.RecordingControlForTest "Stop Recording", "Click"')
     $module.AddFromString("Public Sub TestFreezeDuringNextLaunch()`r`n    TestFreezeAtLaunch = True`r`nEnd Sub")
-    $read=$module.ProcBodyLine('ShipmentsWorksheetForWorkbook',0)
+    if($ShippingRecordingReopenOnly){
+        $form.InsertLines($form.ProcBodyLine('HasCurrentContext',0)+1,'    If modTS_Shipments.TestDisconnectForm Then Err.Raise -2147418105, , "Disconnected cached form"')
+        $module.InsertLines($module.CountOfDeclarationLines+1,'Public TestDisconnectForm As Boolean, TestDisconnectCode As Boolean, TestDisconnectScan As Boolean')
+        $scan=$module.ProcBodyLine('FindListObjectByNameShipping',0)
+        $module.InsertLines($scan+1,'    If TestDisconnectScan And tableName = TABLE_SHIPMENTS Then Err.Raise -2147418105, , "Disconnected unrelated table collection"')
+        $sheetModule=$module
+        foreach($component in $project.VBComponents){
+            if($component.Name -ceq 'modShippingSurfaceRead'){$sheetModule=$component.CodeModule;break}
+        }
+        $sheetProc=$sheetModule.ProcStartLine('WorkbookSheetExistsShipping',0)
+        $sheetEnd=$sheetProc+$sheetModule.ProcCountLines('WorkbookSheetExistsShipping',0)-1
+        $line=@($sheetProc..$sheetEnd|Where-Object {$sheetModule.Lines($_,1) -match 'StrComp\(ws.CodeName,'})
+        if($line.Count -ne 1){throw 'Worksheet alias probe anchor unavailable'}
+        $sheetModule.ReplaceLine($line[0],$sheetModule.Lines($line[0],1).Replace('StrComp(ws.CodeName,','StrComp(modTS_Shipments.TestSheetAlias(ws, nameOrCode),'))
+        $module.AddFromString(@'
+Public Function TestSheetAlias(ByVal ws As Worksheet, ByVal requested As String) As String
+    If TestDisconnectCode And ws.Name = "ShipmentsTally" And requested = ws.Name Then Err.Raise -2147418105, , "Unavailable worksheet code name"
+    TestSheetAlias = ws.CodeName
+End Function
+Public Sub TestShippingOptionalLookup(ByVal mode As String)
+    TestDisconnectCode = (mode = "Alias")
+    TestDisconnectForm = (mode = "Form")
+    TestDisconnectScan = (mode = "Scan")
+End Sub
+'@)
+    }
+    $read=$module.ProcBodyLine('HasLauncherTables',0)
     $module.InsertLines($read+1,'    TestDisconnectSurfaceRead')
     $module.AddFromString(@'
 Private Sub TestDisconnectSurfaceRead()
@@ -99,6 +125,55 @@ function Test-ShippingRecordingLauncher($Fixture) {
         OpenRecordingViewer
         if((RecordingControl 'Start Recording' 'Click') -cne 'DELIVERED' -or (RecordingControl 'Stop Recording') -cne 'True|True'){throw 'Active recording prerequisite unavailable'}
         $name=$Fixture.Warehouse+'.Shipping.Operator.xlsm'
+        if($ShippingRecordingReopenOnly){
+            . (Join-Path $PSScriptRoot 'Slice4beGuideInputNative.ps1')
+            $hostBook.Activate()
+            $opened=[string](Run 'invSys.Operations.xlam' 'modTS_Shipments.TestShippingRibbonEntry' @(0))
+            $op=$excel.Workbooks.Item($name)
+            if($opened -cne $op.FullName){throw "First recorded Shipping entry unavailable: $opened"}
+            $window=Get-OwnedGuideInputWindow 'Shipping Shipments'
+            if(![GuideInputNative]::PostMessage($window,0x0010,[IntPtr]::Zero,[IntPtr]::Zero)){throw 'Shipping native close was not delivered'}
+            $until=[datetime]::UtcNow.AddSeconds(10)
+            while([GuideInputNative]::IsWindow($window) -and [datetime]::UtcNow -lt $until){Start-Sleep -Milliseconds 100}
+            if([GuideInputNative]::IsWindow($window)){throw 'Native Shipping close did not return'}
+            $hostBook.Activate()
+            $reopened=[string](Run 'invSys.Operations.xlam' 'modTS_Shipments.TestShippingRibbonEntry' @(0))
+            if($reopened -match '^([^|]+)\|(-?\d+)$'){Write-Host ("Native reentry stage and HRESULT: "+$reopened)}
+            Check 'ShippingRecording.NativeCloseReopensCapturedWorkbook' ($reopened -ceq $op.FullName)
+            Check 'ShippingRecording.NativeCloseKeepsRecording' ((RecordingControl 'Stop Recording') -ceq 'True|True')
+            foreach($mode in 'Alias','Form','Scan'){
+                [void](Run 'invSys.Operations.xlam' 'modTS_Shipments.TestShippingOptionalLookup' @($mode))
+                $result=[string](Run 'invSys.Operations.xlam' 'modTS_Shipments.TestShippingRibbonEntry' @(0))
+                if($result -match '\|-?\d+$'){Write-Host ("Shipping optional "+$mode+" lookup: "+$result)}
+                Check ("ShippingRecording.Optional"+$mode+"DisconnectKeepsBoundForm") ($result -ceq $op.FullName)
+                [void](Run 'invSys.Operations.xlam' 'modTS_Shipments.TestShippingOptionalLookup' @(''))
+            }
+            $expectedPath=$op.FullName
+            [void](Run 'invSys.Operations.xlam' 'modTS_Shipments.TestCloseShippingLauncher')
+            $op.Close($false)
+            $hostBook.Activate()
+            $cold=[string](Run 'invSys.Operations.xlam' 'modTS_Shipments.TestShippingRibbonEntry' @(0))
+            Check 'ShippingRecording.ColdExistingSurfaceOpensFromOtherWorkbook' ($cold -ceq $expectedPath)
+            Check 'ShippingRecording.ColdExistingSurfaceKeepsRecording' ((RecordingControl 'Stop Recording') -ceq 'True|True')
+            # A legacy operator surface can identify its staging sheet by VBA alias.
+            $legacy=$excel.Workbooks.Add(-4167)
+            try{
+                $sheet=$legacy.Worksheets.Item(1)
+                $sheet.Name='Legacy dispatch'
+                $component=@($legacy.VBProject.VBComponents|Where-Object {$_.Type -eq 100 -and $_.Name -cne 'ThisWorkbook'})
+                if($component.Count -ne 1){throw 'Legacy worksheet code name fixture unavailable'}
+                $component[0].Name='ShipmentsTally'
+                $sheet.Range('A1').Value2='Key'
+                $sheet.Range('D1').Value2='Key'
+                $one=$sheet.ListObjects.Add(1,$sheet.Range('A1:A2'),[Type]::Missing,1)
+                $one.Name='ShipmentsTally'
+                Check 'ShippingRecording.MissingRequiredTableRefused' (!(Run 'invSys.Operations.xlam' 'modTS_Shipments.HasLauncherTables' @($legacy)))
+                $two=$sheet.ListObjects.Add(1,$sheet.Range('D1:D2'),[Type]::Missing,1)
+                $two.Name='NotShipped'
+                Check 'ShippingRecording.LegacySheetAliasResolvesBothTables' ([bool](Run 'invSys.Operations.xlam' 'modTS_Shipments.HasLauncherTables' @($legacy)))
+            }finally{$legacy.Close($false)}
+            return
+        }
         foreach($case in @('Ordinary','Transient','Persistent')){
             $failures=@{Ordinary=0;Transient=1;Persistent=2}[$case]
             $hostBook.Activate()
