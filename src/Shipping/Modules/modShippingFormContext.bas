@@ -2,6 +2,29 @@ Attribute VB_Name = "modShippingFormContext"
 Option Explicit
 
 ' This local UI binding is independent of optional collection or its storage.
+Public Function LauncherError(ByVal stage As String, ByVal number As Long, ByVal source As String, ByVal description As String) As String
+    LauncherError = "SHIPMENTS failed [Stage=" & Trim$(stage) & "; Err.Number=" & CStr(number) & _
+                    "; Err.Source=" & modOperationsInit.SanitizeLauncherErrorSource(source) & "]: " & description
+End Function
+
+Public Function LauncherSurfaceReady(ByVal original As Workbook, ByVal workbookName As String, ByVal context As String) As Boolean
+    Const RPC_E_SERVER_DIED As Long = &H80010007
+    Dim current As Workbook, notice As String
+    On Error GoTo ReadFailed
+    LauncherSurfaceReady = modTS_Shipments.HasLauncherTables(original)
+    Exit Function
+ReadFailed:
+    If Err.Number <> RPC_E_SERVER_DIED Then Err.Raise Err.Number, Err.Source, Err.Description
+    Resume Reconnect
+Reconnect:
+    On Error GoTo 0
+    Set current = modOperationsInit.ResolveOpenWorkbookByName(workbookName)
+    If Not current Is original Then Err.Raise RPC_E_SERVER_DIED, , "The captured Shipping workbook was closed or replaced. Reopen Shipping."
+    If Not IsCurrent(current, context, notice) Then Err.Raise RPC_E_SERVER_DIED, , notice
+    ' Repeat only the read. Provisioning, repair and form activation each retain their own boundary.
+    LauncherSurfaceReady = modTS_Shipments.HasLauncherTables(current)
+End Function
+
 Public Function IsCurrent(ByVal operatorWb As Workbook, ByVal context As String, _
                           Optional ByRef report As String = "") As Boolean
     Dim openBook As Workbook

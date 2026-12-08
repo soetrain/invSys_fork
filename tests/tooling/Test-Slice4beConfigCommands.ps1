@@ -312,6 +312,7 @@ param(
     [switch]$ViewerPublicationOnly,
     [switch]$CheckShippingActivity,
     [switch]$CheckShippingRecording,
+    [switch]$ShippingRecordingLauncherOnly,
     [switch]$CheckBoxingActivity,
     [switch]$CheckOwnerCommandCompletion,
     [switch]$OwnerCommandCompletionOnly,
@@ -461,7 +462,7 @@ if($ViewerStartupPackageStateForTest -ne 'OriginalReadOnly' -and -not $TraceView
     $savedPrint=$RunPrintBaselineOnly -and $CheckProductionDesignerActivity -and $CheckProductionRunLocal -and $PrintSeedBoundaryForTest -cne 'BareSeed'
     $savedCheckIn=$RunCheckInActivityOnly -and $CheckProductionDesignerActivity -and $CheckProductionRunLocal -and -not $CheckTrackingSettings -and -not $CheckSettingsEditorActivity -and -not $CheckViewerPublishedRead -and -not $CheckShippingRecording
     $savedComplete=$RunCompleteBaselineOnly -and $CheckProductionDesignerActivity -and $CheckProductionRunLocal -and -not $RunNextBaselineOnly -and -not $CheckTrackingSettings -and -not $CheckSettingsEditorActivity -and -not $CheckViewerPublishedRead -and -not $CheckShippingRecording
-    if($ViewerStartupPackageStateForTest -ne 'SavedCopies' -or -not $CompileEvaluationProbesForTest -or -not ($savedNativeSearch -or $savedGuide -or $savedComplete -or $savedPrint -or $savedCheckIn -or $savedSeed -or $savedAggregation)){
+    if($ViewerStartupPackageStateForTest -ne 'SavedCopies' -or -not $CompileEvaluationProbesForTest -or -not ($ShippingRecordingLauncherOnly -or $savedNativeSearch -or $savedGuide -or $savedComplete -or $savedPrint -or $savedCheckIn -or $savedSeed -or $savedAggregation)){
         throw 'Package-state comparison requires startup tracing or an isolated compiled saved-copy native Search/guide/completion/Print/Check In gate.'
     }
 }
@@ -692,6 +693,7 @@ if($CheckReceivingReplay) {
 }
 if($CheckGuideDraft) { $CheckActionRecording = $true }
 if($CheckRecordingIsolation) { $CheckActionRecording = $true }
+if($ShippingRecordingLauncherOnly) { $CheckActionRecording = $true }
 if($CheckActionRecording) { $CheckViewerPublishedRead = $true }
 if($CheckAdminSettingsClose -and -not $CheckActionPathPreference) { throw 'Admin close requires the complete preference probes.' }
 if ([string]::IsNullOrWhiteSpace($RepoRoot)) { $RepoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot) }
@@ -1912,6 +1914,10 @@ End Function
     $script:RecordingOperationsProbeInstalled=$false
     $script:ShippingActivityProbeInstalled=$false
     $script:ShippingSubmissionProbeInstalled=$false
+    if($ShippingRecordingLauncherOnly){
+        . (Join-Path $PSScriptRoot 'Slice4beShippingRecordingLauncher.ps1')
+        Install-ShippingRecordingLauncherProbe
+    }
     if($CheckViewerPublishedRead -or $CheckShippingRecording){
         . (Join-Path $PSScriptRoot 'Slice4beViewerPublishedRead.ps1')
         Test-Slice4beViewerPublishedRead $null $null $true
@@ -2616,7 +2622,10 @@ End Function
         [void](Run 'invSys.Core.xlam' 'modWarehouseBootstrap.SetLocalOperatorRootOverrideForAutomation' @((Join-Path $runRoot 'operators')))
     }
     SelectTarget $a
-    if($AdminUsersGuideOnly){
+    if($ShippingRecordingLauncherOnly){
+        $step='Shipping ribbon entry during an active recording'
+        Test-ShippingRecordingLauncher $a
+    }elseif($AdminUsersGuideOnly){
         $step='packaged Users continuous recording and independent guide'
         Test-AdminUsersGuide $a $b
     }elseif($AdminUsersRecordingOnly){
@@ -2663,7 +2672,7 @@ End Function
             Test-Slice4beViewerPublication $a $b
         }
     }
-    if($CheckViewerPublishedRead -and -not $CheckInitialAdminOnboarding) {
+    if($CheckViewerPublishedRead -and -not $CheckInitialAdminOnboarding -and -not $ShippingRecordingLauncherOnly) {
         if($CheckGuideTransfer){
             $step='packaged guide transfer entry and cancelled actions'
             Write-GuideTransferHostState 'BeforeGuideFixture'

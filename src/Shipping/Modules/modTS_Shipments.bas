@@ -635,14 +635,12 @@ Public Sub BtnOpenShipmentsForm()
     On Error GoTo ErrHandler
 
     Dim wb As Workbook
-    Dim ws As Worksheet
+    Dim launchContext As String
     Dim repairReport As String
     Dim quietStarted As Boolean
     Dim messageText As String
     Dim launcherStage As String
     Dim errorNumber As Long
-    Dim errorSource As String
-    Dim errorDescription As String
     Dim preferredWorkbookName As String
     Dim workbookName As String
 
@@ -650,6 +648,7 @@ Public Sub BtnOpenShipmentsForm()
     If Not modRoleUiAccess.RequireCurrentUserCapabilityCached("SHIP_POST") Then Exit Sub
 
     launcherStage = "capture active workbook"
+    launchContext = modActivity.CaptureContext()
     If Not Application.ActiveWorkbook Is Nothing Then
         preferredWorkbookName = Application.ActiveWorkbook.Name
     End If
@@ -678,10 +677,7 @@ Public Sub BtnOpenShipmentsForm()
     launcherStage = "hide Shipping support sheets"
     EnforceShippingSupportSheetsHidden wb
     launcherStage = "resolve Shipping surface"
-    Set ws = ShipmentsWorksheetForWorkbook(wb)
-    If ws Is Nothing _
-       Or GetListObject(ws, TABLE_SHIPMENTS) Is Nothing _
-       Or GetListObject(ws, TABLE_NOTSHIPPED) Is Nothing Then
+    If Not modShippingFormContext.LauncherSurfaceReady(wb, workbookName, launchContext) Then
         launcherStage = "repair Shipping surface"
         If Not modOperationsPrimitiveBridge.EnsureShippingWorkbookSurface(wb.Name, repairReport) Then
             If Trim$(repairReport) = "" Then repairReport = "Shipping support table repair failed without detail."
@@ -690,10 +686,7 @@ Public Sub BtnOpenShipmentsForm()
         End If
         launcherStage = "verify repaired Shipping surface"
         EnforceShippingSupportSheetsHidden wb
-        Set ws = ShipmentsWorksheetForWorkbook(wb)
-        If ws Is Nothing _
-           Or GetListObject(ws, TABLE_SHIPMENTS) Is Nothing _
-           Or GetListObject(ws, TABLE_NOTSHIPPED) Is Nothing Then
+        If Not modShippingFormContext.LauncherSurfaceReady(wb, workbookName, launchContext) Then
             messageText = "Shipping support tables could not be repaired. " & repairReport
             GoTo CleanExit
         End If
@@ -722,12 +715,7 @@ Public Sub BtnOpenShipmentsForm()
 
 ErrHandler:
     errorNumber = Err.Number
-    errorSource = Err.Source
-    errorDescription = Err.Description
-    messageText = "SHIPMENTS failed [Stage=" & Trim$(launcherStage) & _
-                  "; Err.Number=" & CStr(errorNumber) & _
-                  "; Err.Source=" & modOperationsInit.SanitizeLauncherErrorSource(errorSource) & _
-                  "]: " & errorDescription
+    messageText = modShippingFormContext.LauncherError(launcherStage, errorNumber, Err.Source, Err.Description)
 CleanExit:
     On Error Resume Next
     ClearSystemClipboardShipping
@@ -735,6 +723,14 @@ CleanExit:
     On Error GoTo 0
     If Trim$(messageText) <> "" Then MsgBox messageText, vbExclamation, "invSys Shipments"
 End Sub
+
+Public Function HasLauncherTables(ByVal wb As Workbook) As Boolean
+    Dim ws As Worksheet
+    Set ws = ShipmentsWorksheetForWorkbook(wb)
+    If ws Is Nothing Then Exit Function
+    If GetListObject(ws, TABLE_SHIPMENTS) Is Nothing Then Exit Function
+    HasLauncherTables = Not GetListObject(ws, TABLE_NOTSHIPPED) Is Nothing
+End Function
 
 Public Function RunShippingStatusAnchorTest() As String
     BtnOpenShipmentsForm
