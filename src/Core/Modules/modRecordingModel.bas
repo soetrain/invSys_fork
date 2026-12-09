@@ -23,7 +23,12 @@ Public Function Validate(ByVal target As WarehouseTarget, ByVal model As Object)
         fields = fields & "ExpectedConclusion|"
         If model("SchemaVersion") = 4 And model("Lifecycle") = "Stopped" Then
             fields = fields & "ActionNotes|Route|"
-            If model.Count <> 28 Then Exit Function
+            If model.Exists("RouteComplete") Then
+                fields = fields & "RouteComplete|"
+                If model.Count <> 29 Then Exit Function
+            ElseIf model.Count <> 28 Then
+                Exit Function
+            End If
         ElseIf model.Count <> 26 Then
             Exit Function
         End If
@@ -32,7 +37,9 @@ Public Function Validate(ByVal target As WarehouseTarget, ByVal model As Object)
     End If
     For Each field In model.Keys
         If InStr(1, fields, "|" & CStr(field) & "|", vbBinaryCompare) = 0 Then Exit Function
-        If field = "ExpectedConclusion" Then
+        If field = "RouteComplete" Then
+            If VarType(model(field)) <> vbBoolean Then Exit Function
+        ElseIf field = "ExpectedConclusion" Then
             If Not IsObject(model(field)) Then Exit Function
             If Not modExpectationModel.Validate(model(field), CLng(model("CatalogVersion"))) Then Exit Function
         ElseIf field = "Tags" Or field = "Observations" Or field = "ActionNotes" Or field = "Route" Then

@@ -121,7 +121,7 @@ Private Sub CloseNote()
 End Sub
 
 Private Sub mNoteButton_Click()
-    If Not mNote Is Nothing Then mNote.OpenFor mContext
+    ResumeNote
 End Sub
 
 Public Sub ResumeNote()

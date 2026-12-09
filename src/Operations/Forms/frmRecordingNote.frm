@@ -41,7 +41,7 @@ End Sub
 
 Public Sub OpenFor(ByVal context As String)
     mContext = context
-    RefreshTarget
+    If Not mDirty Then RefreshTarget
     If Not Me.Visible Then Me.Show vbModeless
 End Sub
 
@@ -70,7 +70,11 @@ End Sub
 
 Private Sub mText_Change()
     Dim caption As String, previous As String
-    If mLoading Or mDirty Then Exit Sub
+    If mLoading Then Exit Sub
+    If mDirty Then
+        If Len(mText.Value) = 0 Then mDirty = False
+        Exit Sub
+    End If
     If modActionRecording.NoteTarget(mContext, mActivityId, caption, previous) Then mLabel.Caption = "Note for " & caption
     mDirty = True
 End Sub
@@ -79,7 +83,7 @@ Private Sub mAttach_Click()
     If modActionRecording.AttachNote(mContext, mActivityId, CStr(mText.Value)) Then
         mDirty = False: mLabel.Caption = "Note attached."
     Else
-        mLabel.Caption = "The recorded action changed. Copy your text and reopen the note."
+        mLabel.Caption = "The recorded action changed. Copy your text, then clear this note to choose the new action."
     End If
 End Sub
 

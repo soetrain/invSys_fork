@@ -6,6 +6,9 @@ Public Function Eligible(ByVal guide As Object, ByRef notice As String) As Boole
     Dim index As Long, step As Object, point As Object
     notice = "No complete recorded route is available for this guide."
     If Not guide.Exists("Route") Then Exit Function
+    notice = "Automatic verification requires a complete reference recording. Check the tracking policy and record the route again."
+    If Not guide.Exists("RouteComplete") Then Exit Function
+    If Not guide("RouteComplete") Then Exit Function
     If guide("SourceRun")("Lifecycle") <> "Stopped" Or guide("SourceRun")("RestrictedObservationCount") <> 0 Then Exit Function
     If guide("Route").Count = 0 Or guide("Route").Count <> guide("Steps").Count Then Exit Function
     For Each step In guide("Steps")
@@ -30,6 +33,10 @@ Public Function Compare(ByVal guide As Object, ByVal run As Object, ByVal header
     code = "INCOMPLETE": stepNumber = 0: difference = ""
     Compare = "Incomplete: verification requires a fresh automatic Training run."
     If run("Mode") <> "RunAll" Or Not header.Exists("Route") Then Exit Function
+    If Not header.Exists("RouteComplete") Then Exit Function
+    If Not header("RouteComplete") Then
+        Compare = "Incomplete: the capture policy omitted an interaction from the automatic run.": Exit Function
+    End If
     If header("SequenceId") = guide("SourceRun")("SequenceId") Or header("SequenceId") <> run("Recording")("SequenceId") Then Exit Function
     If run("Guide")("ContentSha256") <> guide("ContentSha256") Then Exit Function
     For Each expected In guide("Route")

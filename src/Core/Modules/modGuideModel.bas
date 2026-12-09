@@ -65,6 +65,7 @@ Public Function Create(ByVal header As Object, ByVal text As Object, ByVal draft
         Next point
         model("SchemaVersion") = 4&
         model.Add "Route", permittedRoute
+        If header.Exists("RouteComplete") Then model.Add "RouteComplete", header("RouteComplete")
     End If
     Set source = CreateObject("Scripting.Dictionary")
     If recordedSource Then
@@ -90,7 +91,10 @@ Public Function Validate(ByVal target As WarehouseTarget, ByVal model As Object)
     If model.Exists("SchemaVersion") Then
         If modEvaluationModel.IsInteger(model("SchemaVersion")) Then
             If CLng(model("SchemaVersion")) >= 3 Then expectedFields = expectedFields & "|Subject"
-            If CLng(model("SchemaVersion")) = 4 Then expectedFields = expectedFields & "|Route"
+            If CLng(model("SchemaVersion")) = 4 Then
+                expectedFields = expectedFields & "|Route"
+                If model.Exists("RouteComplete") Then expectedFields = expectedFields & "|RouteComplete"
+            End If
         End If
     End If
     If imported Then
@@ -102,6 +106,8 @@ Public Function Validate(ByVal target As WarehouseTarget, ByVal model As Object)
         Select Case CStr(field)
             Case "SchemaVersion", "Version", "CatalogVersion", "PolicyVersion"
                 If Not modEvaluationModel.IsInteger(model(field)) Then Exit Function
+            Case "RouteComplete"
+                If VarType(model(field)) <> vbBoolean Then Exit Function
             Case "Tags", "Steps", "Observations", "Route"
                 If TypeName(model(field)) <> "Collection" Then Exit Function
             Case "SourceRun", "ExpectedConclusion", "TransferOrigin"

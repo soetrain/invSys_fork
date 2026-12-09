@@ -1,3 +1,32 @@
+function Install-ManualRouteComparisonProbe($core){
+    $proofModule=@($core.VBComponents|Where-Object Name -ceq 'modRouteEvaluation')
+    if($proofModule.Count -ne 1){return}
+    $core.VBComponents.Item('modActionRecording').CodeModule.AddFromString(@'
+Public Function CheckRouteDifferenceForTest(ByVal proofId As String, ByVal scenario As String) As String
+    Dim target As WarehouseTarget, proof As Object, guide As Object, attempt As Object, header As Object, ref As Object
+    Dim code As String, stepNumber As Long, difference As String, summary As String
+    Set target = modNasConnection.GetCurrentTarget()
+    Set proof = modEvaluationStore.Read(target, proofId)
+    Set ref = proof("Guide")
+    Set guide = modGuideStore.ReadChain(target, CStr(ref("ActionPathId")), CLng(ref("Version")))
+    Set attempt = modExecutionRunStore.ReadVersion(target, CStr(proof("RunId")), CLng(proof("RunRevision")))
+    Set header = modRecordingJournal.ReadEntry(target, CStr(proof("ActionPathId")), CLng(proof("JournalVersion")))
+    ' Each call reads fresh immutable records. Only the in-memory test copy is varied.
+    Select Case scenario
+        Case "Location", "ControlType", "ControlName", "ControlId", "Interaction"
+            guide("Route")(2)(scenario) = "Earlier form version"
+        Case "TabOrder": guide("Route")(2)(scenario) = CLng(guide("Route")(2)(scenario)) + 1
+        Case "Missing": header("Route").Remove header("Route").Count
+        Case "Extra": header("Route").Add header("Route")(1)
+        Case "StepThrough": attempt("Mode") = "StepThrough"
+        Case Else: Exit Function
+    End Select
+    summary = modAutomaticGuideProof.Compare(guide, attempt, header, code, stepNumber, difference)
+    CheckRouteDifferenceForTest = code & "|" & stepNumber & "|" & difference
+End Function
+'@)
+}
+
 # Use actual packaged Shipping, floating recorder and review controls.
 function Test-ManualHowTo([string]$workbookName,$Fixture,$Other){
     . (Join-Path $PSScriptRoot 'Slice4beGuideTestActions.ps1')
@@ -7,6 +36,9 @@ function Test-ManualHowTo([string]$workbookName,$Fixture,$Other){
     $note='Check the carrier before continuing'
     [void](BoundControl 'txtActionNote' Focus '' $noteForm)
     $entry=BoundControl 'txtActionNote' Write $note $noteForm
+    if((BoundControl 'btnOpenActionNote' Click '' 'frmInventoryViewer') -cne 'DELIVERED'){throw 'Viewer note control unavailable'}
+    Check 'ManualHowTo.ReopeningRetainsUnattachedText' ((BoundControl 'txtActionNote' Text '' $noteForm) -ceq $note)
+    [void](BoundControl 'txtActionNote' Write $note $noteForm)
     $attached=BoundControl 'btnAttachNote' Click '' $noteForm
     Check 'ManualHowTo.NoteAvailableOutsideViewer' ($entry -ceq 'DELIVERED' -and $attached -ceq 'DELIVERED')
     $form='frmShipmentsTally'
@@ -18,7 +50,10 @@ function Test-ManualHowTo([string]$workbookName,$Fixture,$Other){
     if((BoundControl 'txtRef' Focus '' $form) -cne 'FOCUSED'){throw 'Reference input unavailable'}
     if((BoundControl 'txtRef' Type 'private-reference-fixture' $form) -cne 'DELIVERED'){throw 'Reference edit unavailable'}
     if($VisibleExcelForTest){
-        [void](Move-GuideFocusByTabNative $form 'Shipping Shipments' '{TAB}')
+        $tabTarget=Move-GuideFocusByTabNative $form 'Shipping Shipments' '{TAB}'
+        $enterTarget=Move-GuideFocusByTabNative $form 'Shipping Shipments' '{ENTER}'
+        if($tabTarget -notmatch '^[A-Za-z][A-Za-z0-9_]{1,64}$' -or $enterTarget -notmatch '^[A-Za-z][A-Za-z0-9_]{1,64}$'){throw 'Native navigation returned an invalid control name'}
+        Write-Output "Shipping field reached by Tab=$tabTarget and Enter=$enterTarget"
         Click-GuideControlNative $form 'Shipping Shipments' 'txtQty'
         [void](Move-GuideFocusByTabNative $form 'Shipping Shipments' '{ENTER}')
     }
@@ -43,8 +78,11 @@ function Test-ManualHowTo([string]$workbookName,$Fixture,$Other){
     $refs=@($route|Where-Object { $_.ControlName -ceq 'txtRef' })
     $carriers=@($route|Where-Object { $_.ControlName -ceq 'txtCarrier' })
     Check 'ManualHowTo.FieldEditCapturedOnce' ($refs.Count -eq 1 -and $refs[0].Interaction -ceq 'EDITED')
-    Check 'ManualHowTo.DropdownCommitCapturedOnce' ($carriers.Count -eq 1 -and $carriers[0].ControlType -ceq 'ComboBox')
+    if($choices -eq 0){throw 'Carrier selection fixture has no local choice'}
+    Check 'ManualHowTo.DropdownCommitCapturedOnce' ($carriers.Count -eq 1 -and $carriers[0].ControlType -ceq 'ComboBox' -and $carriers[0].Interaction -ceq 'SELECTED')
     if($VisibleExcelForTest){
+        Check 'ManualHowTo.TabArrival' (@($route|Where-Object ControlName -ceq $tabTarget).Count -ge 1)
+        Check 'ManualHowTo.EnterArrival' (@($route|Where-Object ControlName -ceq $enterTarget).Count -ge 1)
         Check 'ManualHowTo.MouseVisitCommittedOnEnter' (@($route|Where-Object { $_.ControlName -ceq 'txtQty' -and $_.Interaction -ceq 'VISITED' }).Count -ge 1)
     }
     Check 'ManualHowTo.EnteredReferenceExcluded' (!(($closed[0]|ConvertTo-Json -Depth 15).Contains('private-reference-fixture')))
@@ -85,6 +123,17 @@ function Test-ManualHowTo([string]$workbookName,$Fixture,$Other){
             $proofs=@(Get-ChildItem -LiteralPath (Join-Path $journalRoot 'Evaluations') -File -Filter '*.json' -EA SilentlyContinue | ForEach-Object { Get-Content -Raw -LiteralPath $_.FullName | ConvertFrom-Json })
             Check 'ManualHowTo.SavedRepeatableProof' ($proofs.Count -eq 2 -and $proofs[0].EvaluationId -cne $proofs[1].EvaluationId -and $proofs[0].RunSha256 -ceq $proofs[1].RunSha256 -and $proofs[0].ResultState -ceq 'Passed' -and $proofs[0].Guide.ContentSha256 -ceq $guides[0].ContentSha256 -and $proofs[0].JournalSha256 -match '^[0-9a-fA-F]{64}$' -and $proofs[0].RunSha256 -match '^[0-9a-fA-F]{64}$')
 
+            if($proofs.Count -eq 2){
+                foreach($field in 'Location','ControlType','ControlName','ControlId','Interaction','TabOrder'){
+                    $result=Run 'invSys.Core.xlam' 'modActionRecording.CheckRouteDifferenceForTest' @($proofs[0].EvaluationId,$field)
+                    Check "ManualHowTo.Detects$field" ($result -ceq "CONTROL_CHANGED|2|$field")
+                }
+                foreach($scenario in 'Missing','Extra','StepThrough'){
+                    $expected=@{Missing='STEP_MISSING';Extra='EXTRA_STEP';StepThrough='INCOMPLETE'}[$scenario]
+                    $result=Run 'invSys.Core.xlam' 'modActionRecording.CheckRouteDifferenceForTest' @($proofs[0].EvaluationId,$scenario)
+                    Check "ManualHowTo.Refuses$scenario" ($result.StartsWith($expected+'|'))
+                }
+            }
             [void](BoundControl 'btnCloseRun' Click '' $runner)
             [void](Run 'invSys.Operations.xlam' 'modTS_Shipments.RenameHowToFieldForTest')
             [void](BoundControl 'btnRunHowTo' Click)

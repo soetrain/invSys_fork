@@ -29,9 +29,9 @@ Public Sub Visit(ByVal context As String, ByVal id As String, ByVal name As Stri
     mSwitching = True
     On Error GoTo Done
     Set target = modNasConnection.GetCurrentTarget()
-    If target Is Nothing Then GoTo Done
-    If Not modActivityPolicy.ReadPolicy(target, id, version, collect, visible, notice, Nothing, enabled, eligible) Then GoTo Done
-    If Not enabled Or Not eligible Or Not visible Then GoTo Done
+    If target Is Nothing Then GoTo Omitted
+    If Not modActivityPolicy.ReadPolicy(target, id, version, collect, visible, notice, Nothing, enabled, eligible) Then GoTo Omitted
+    If Not enabled Or Not eligible Or Not visible Then GoTo Omitted
     mId = modActivity.BeginAction(id, context, notice)
     If mId = "" Then GoTo Done
     mControl = id: mContext = context: mOutcome = interaction
@@ -39,6 +39,9 @@ Public Sub Visit(ByVal context As String, ByVal id As String, ByVal name As Stri
     entry.Add "ControlName", name: entry.Add "ControlType", kind
     entry.Add "Caption", caption: entry.Add "Location", location: entry.Add "TabOrder", tabOrder
     mDetails.Add mId, entry
+    GoTo Done
+Omitted:
+    modRecordingSession.OmitFromRoute context
 Done:
     mSwitching = False
 End Sub

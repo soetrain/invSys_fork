@@ -2892,10 +2892,7 @@ Private Function AddCheckBox(ByVal name As String, _
     Set AddCheckBox = Me.Controls.Add("Forms.CheckBox.1", name, True)
     With AddCheckBox
         .Caption = caption
-        .Left = leftPos
-        .Top = topPos
-        .Width = widthVal
-        .Height = heightVal
+        .Move leftPos, topPos, widthVal, heightVal
     End With
 End Function
 

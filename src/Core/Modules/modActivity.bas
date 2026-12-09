@@ -51,7 +51,7 @@ Public Function BeginAction(ByVal controlId As String, ByVal capturedContext As 
     mBusy = True
     Set target = modNasConnection.GetCurrentTarget()
     If Not modActivityPolicy.ReadPolicy(target, controlId, version, collect, visible, notice, Nothing, captureEnabled, sequenceEligible, -1, missingShippingNavigation) Then
-        If missingShippingNavigation Then GoTo CleanExit
+        If missingShippingNavigation Then modRecordingSession.OmitFromRoute current: GoTo CleanExit
         modRecordingSession.Interrupt "TRACKING_UNAVAILABLE": GoTo CleanExit
     End If
     If Not collect And Not modRecordingSession.ActiveFor(current) Then GoTo CleanExit

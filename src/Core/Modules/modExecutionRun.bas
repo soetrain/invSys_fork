@@ -338,7 +338,9 @@ Private Function PositiveOwnerOutcome(ByVal controlId As String, ByVal outcome A
     Select Case controlId
         Case "SHIPPING_OPEN": PositiveOwnerOutcome = (outcome = "OPENED" Or outcome = "REUSED")
         Case "SHIPPING_CLOSE": PositiveOwnerOutcome = (outcome = "CLOSED")
-        Case "SHIPPING_FIELD_REF", "SHIPPING_FIELD_QTY", "SHIPPING_FIELD_CARRIER"
+        Case "SHIPPING_FIELD_BOX", "SHIPPING_FIELD_VERSION", "SHIPPING_FIELD_UOM", "SHIPPING_FIELD_LOCATION", "SHIPPING_FIELD_SYSTEM_KEY"
+            PositiveOwnerOutcome = (outcome = "VISITED")
+        Case "SHIPPING_FIELD_REF", "SHIPPING_FIELD_QTY", "SHIPPING_FIELD_CARRIER", "SHIPPING_FIELD_SEARCH"
             PositiveOwnerOutcome = (outcome = "VISITED" Or outcome = "EDITED" Or outcome = "SELECTED")
         Case "ADMIN_DEMO_SEED": PositiveOwnerOutcome = (outcome = "APPLIED" Or outcome = "UNCHANGED")
         Case "RECEIVING_OPEN": PositiveOwnerOutcome = (outcome = "OPENED" Or outcome = "REUSED")

@@ -23,6 +23,8 @@ Private mTitle As String
 Private mPurpose As String
 Private mCloseAttempt As Object
 Private mNotes As Object
+Private mRouteOmitted As Boolean
+Private mNoteUnavailable As Boolean
 
 Public Function ExecuteCommand(ByVal context As String, ByVal command As String, ByRef report As String, Optional ByVal title As String = "", Optional ByVal purpose As String = "") As Boolean
     On Error GoTo Failed
@@ -121,6 +123,7 @@ Private Function Start(ByVal context As String, ByRef report As String, ByVal ma
     mContext = context: mCount = 0: mVersion = 0: mPreviousId = "": mPreviousHash = ""
     Set mObservations = New Collection
     Set mNotes = CreateObject("Scripting.Dictionary")
+    mRouteOmitted = False: mNoteUnavailable = False
     modManualFieldVisit.Reset
     Set mExpectation = modExpectationModel.NoneDefinition()
     modExpectationDraft.DiscardRecording
@@ -188,6 +191,7 @@ Public Sub Prepare(ByVal action As Object, ByVal captureEnabled As Boolean, ByVa
     If Not captureEnabled Then Interrupt "POLICY_CHANGED": Exit Sub
     Set definition = modActivityCatalog.Control(CStr(action("ControlId")))
     If Not eligible Then
+        OmitFromRoute CStr(action("Context"))
         If definition("Class") = "Command" Then Interrupt "TRACKING_UNAVAILABLE"
         Exit Sub
     End If
@@ -198,16 +202,22 @@ Public Sub Prepare(ByVal action As Object, ByVal captureEnabled As Boolean, ByVa
     action("SequenceId") = mHeader("SequenceId"): action("Ordinal") = mCount
 End Sub
 
+Public Sub OmitFromRoute(ByVal context As String)
+    If Not ManualFor(context) Then Exit Sub
+    mRouteOmitted = True: mNoteUnavailable = True
+End Sub
+
 Public Function NoteTarget(ByVal context As String, ByRef activityId As String, ByRef caption As String, ByRef instruction As String) As Boolean
     Dim index As Long, record As Object, enabled As Boolean, version As Long, notice As String
     activityId = "": caption = "": instruction = ""
-    If Not ActiveFor(context) Or mBusy Or Not mManual Then Exit Function
+    If Not ActiveFor(context) Or mBusy Or Not mManual Or mNoteUnavailable Then Exit Function
     If context <> modActivity.CaptureContext() Or mHeader("SchemaVersion") <> 4 Then Exit Function
-    If Not ReadPolicySnapshot(mTarget, enabled, version, notice) Then Exit Function
-    If Not enabled Or version <> mHeader("PolicyVersion") Or context <> modActivity.CaptureContext() Then Exit Function
+    Dim collect As Boolean, visible As Boolean, eligible As Boolean
     For index = mObservations.Count To 1 Step -1
         Set record = mObservations(index)
         If record("OutcomeCode") = "REQUESTED" Then
+            If Not modActivityPolicy.ReadPolicy(mTarget, CStr(record("ControlId")), version, collect, visible, notice, Nothing, enabled, eligible) Then Exit Function
+            If Not enabled Or Not visible Or Not eligible Or version <> mHeader("PolicyVersion") Or context <> modActivity.CaptureContext() Then Exit Function
             activityId = record("ActivityId"): caption = record("Caption")
             If mNotes.Exists(activityId) Then instruction = mNotes(activityId)
             NoteTarget = True
@@ -298,6 +308,7 @@ Public Sub Observe(ByVal body As String, ByRef notice As String)
         notice = mReport: mActive = False: mBusy = False: Exit Sub
     End If
     mSeen.Add id, body: mObservations.Add record
+    If record("OutcomeCode") = "REQUESTED" Then mNoteUnavailable = False
     If mFrozen Then mFrozenAt = modTrainingWire.UtcTimestamp()
     If record("OutcomeCode") = "REQUESTED" Then
         mPending.Add activityId, True
@@ -373,6 +384,7 @@ Private Function AppendEntry(ByVal kind As String, ByVal life As String, ByVal r
         model.Add "ExpectedConclusion", modExpectationModel.NoneDefinition()
     End If
     If kind = "Close" And life = "Stopped" And mHeader("SchemaVersion") = 4 Then
+        model.Add "RouteComplete", Not mRouteOmitted
         model.Add "ActionNotes", modActionNotes.Rows(mNotes)
         model.Add "Route", modManualFieldVisit.Route(mObservations)
     End If

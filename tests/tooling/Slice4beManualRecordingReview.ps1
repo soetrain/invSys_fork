@@ -12,7 +12,7 @@ function Test-ManualRecordingOldPolicy($Fixture) {
             $item=$controls.ListRows.Item($i)
             $policy=$item.Range.Cells.Item(1,$controls.ListColumns.Item('PolicyVersion').Index).Value2
             $control=$item.Range.Cells.Item(1,$controls.ListColumns.Item('ControlId').Index).Value2
-            if($policy -eq $version -and $control -in 'ADMIN_INVENTORY_DELETE','SHIPPING_OPEN','SHIPPING_CLOSE'){$item.Delete()}
+            if($policy -eq $version -and ($control -in 'ADMIN_INVENTORY_DELETE','SHIPPING_OPEN','SHIPPING_CLOSE' -or $control -like 'SHIPPING_FIELD_*')){$item.Delete()}
         }
         $config.Save()
     }finally{$config.Close($false)}
@@ -29,6 +29,7 @@ function Test-ManualRecordingOldPolicy($Fixture) {
     [void](BoundControl 'btnReviewSave' Click '' 'frmRecordingReview')
     $closes=@(Get-ChildItem -LiteralPath $journalRoot -Filter '*.json' -File|ForEach-Object {Get-Content -Raw -LiteralPath $_.FullName |ConvertFrom-Json}|Where-Object Name -ceq 'Prior policy')
     Check 'ManualRecording.OlderPolicyDidNotGrantCapture' ($closes.Count -eq 1 -and $closes[0].ActionCount -eq 0)
+    Check 'ManualRecording.ExcludedNavigationPreventsCompleteRoute' ($closes.Count -eq 1 -and $null -ne $closes[0].PSObject.Properties['RouteComplete'] -and $closes[0].RouteComplete -eq $false)
 }
 
 # Native review, role actions and saved-list controls against a disposable warehouse.

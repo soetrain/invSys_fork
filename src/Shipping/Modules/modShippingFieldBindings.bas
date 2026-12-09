@@ -16,7 +16,10 @@ End Function
 
 Private Function Fields() As Variant
     Fields = Array(Array("txtRef", "lblRef", "SHIPPING_FIELD_REF"), Array("txtQty", "lblQty", "SHIPPING_FIELD_QTY"), _
-                   Array("txtCarrier", "lblCarrier", "SHIPPING_FIELD_CARRIER"))
+                   Array("txtCarrier", "lblCarrier", "SHIPPING_FIELD_CARRIER"), Array("txtBox", "lblBox", "SHIPPING_FIELD_BOX"), _
+                   Array("txtVersion", "lblVersion", "SHIPPING_FIELD_VERSION"), Array("txtUom", "lblUom", "SHIPPING_FIELD_UOM"), _
+                   Array("txtLocation", "lblLocation", "SHIPPING_FIELD_LOCATION"), Array("txtSystemKey", "lblSystemKey", "SHIPPING_FIELD_SYSTEM_KEY"), _
+                   Array("txtPicker", "lblPicker", "SHIPPING_FIELD_SEARCH"))
 End Function
 
 Public Function Bind(ByVal form As frmShipmentsTally, ByVal context As String) As Collection

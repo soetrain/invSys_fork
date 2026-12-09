@@ -30,6 +30,8 @@ End Property
     if($ManualHowToOnly){
         . (Join-Path $PSScriptRoot 'Slice4beGuideTransfer.ps1')
         Install-GuideTransferPickerProbe
+        . (Join-Path $PSScriptRoot 'Slice4beManualHowTo.ps1')
+        Install-ManualRouteComparisonProbe $core
         $module=$project.VBComponents.Item('modTS_Shipments').CodeModule
         $module.InsertLines($module.CountOfDeclarationLines+1,'Public TestHowToRename As Boolean')
         $module.AddFromString("Public Sub RenameHowToFieldForTest()`r`n    TestHowToRename = True`r`nEnd Sub")

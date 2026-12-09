@@ -28,10 +28,17 @@ Public Function Dispatch(ByVal context As String, ByVal controlId As String, ByV
         Case "SHIPPING_FIELD_REF": Set field = form.Controls("txtRef")
         Case "SHIPPING_FIELD_CARRIER": Set field = form.Controls("txtCarrier")
         Case "SHIPPING_FIELD_QTY": Set field = form.Controls("txtQty")
+        Case "SHIPPING_FIELD_BOX": Set field = form.Controls("txtBox")
+        Case "SHIPPING_FIELD_VERSION": Set field = form.Controls("txtVersion")
+        Case "SHIPPING_FIELD_UOM": Set field = form.Controls("txtUom")
+        Case "SHIPPING_FIELD_LOCATION": Set field = form.Controls("txtLocation")
+        Case "SHIPPING_FIELD_SYSTEM_KEY": Set field = form.Controls("txtSystemKey")
+        Case "SHIPPING_FIELD_SEARCH": Set field = form.Controls("txtPicker")
         Case Else: Exit Function
     End Select
     If Not field Is Nothing Then
-        If Not field.Enabled Or Not field.Visible Or field.Locked Then Exit Function
+        If Not field.Enabled Or Not field.Visible Then Exit Function
+        If field.Locked And interaction <> "VISITED" Then Exit Function
         field.SetFocus
         If Not form.ActiveControl Is field Then Exit Function
         Select Case interaction
