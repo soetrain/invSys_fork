@@ -91,6 +91,7 @@ Private Sub UserForm_Initialize()
     Set mEdit = Me.Controls("btnEditPublishedGuide")
     Set mConfigure = Me.Controls("btnConfigureExecution"): mConfigure.Enabled = False
     Set mRunHowTo = Me.Controls("btnRunHowTo"): mRunHowTo.Enabled = False
+    mRunHowTo.ControlTipText = "Open Training setup for a fresh run. Start Run executes the guide."
     mUse.Enabled = False: mEdit.Enabled = False
     mGuides.ColumnCount = 5: mGuides.BoundColumn = 1
     mGuides.ColumnWidths = "0 pt;170 pt;240 pt;65 pt;220 pt": mGuides.IntegralHeight = False

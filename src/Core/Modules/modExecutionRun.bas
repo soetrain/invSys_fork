@@ -128,7 +128,10 @@ Public Function BeginStep(ByVal context As String, ByVal token As String, ByRef 
         If binding("Kind") = "Prompt" Then inputs = inputs & mEntity Else inputs = inputs & CStr(binding("Value"))
     Next item
     mBefore = observations.Count: mPending = mRun("Steps").Count + 1
-    If Left$(controlId, 15) = "SHIPPING_FIELD_" And mGuide.Exists("Route") Then inputs = CStr(mGuide("Route")(mPending)("Interaction"))
+    If Left$(controlId, 15) = "SHIPPING_FIELD_" Then
+        If inputs <> "" Then inputs = vbTab & inputs
+        inputs = modExecutionInputs.RecordedInteraction(mGuide, mGuide("Steps")(mPending)) & inputs
+    End If
     stepId = CStr(step("StepId")): mSeedClaimed = False
     notice = "Running: " & CStr(mGuide("Steps")(mPending)("Caption"))
     If controlId = modOperatorStepEvidence.CONTROL_ID Then

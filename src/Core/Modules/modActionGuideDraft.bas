@@ -281,6 +281,7 @@ Private Function ExpectationSummary() As String
     Dim count As Long
     count = mExpectation("Steps").Count
     ExpectationSummary = "Guide expectation: None"
+    If mHeader.Exists("Route") Then ExpectationSummary = "Expected conclusion is optional."
     If count > 0 Then ExpectationSummary = "Guide expectation: " & CStr(count) & " expected step(s)."
 End Function
 

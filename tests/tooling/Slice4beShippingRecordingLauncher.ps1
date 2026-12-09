@@ -35,6 +35,10 @@ End Property
         $module=$project.VBComponents.Item('modTS_Shipments').CodeModule
         $module.InsertLines($module.CountOfDeclarationLines+1,'Public TestHowToRename As Boolean')
         $module.AddFromString("Public Sub RenameHowToFieldForTest()`r`n    TestHowToRename = True`r`nEnd Sub")
+        $module.InsertLines($module.CountOfDeclarationLines+1,'Public TestLocalExampleUsed As Boolean')
+        $module.AddFromString("Public Function SawBoundExampleForTest() As Boolean`r`n    SawBoundExampleForTest = TestLocalExampleUsed`r`nEnd Function")
+        $line=$form.ProcBodyLine('mBtnClose_Click',0)
+        $form.InsertLines($line+1,'    If Me.Controls("txtRef").Value = "Destination training example" Then modTS_Shipments.TestLocalExampleUsed = True')
         $line=$form.ProcBodyLine('UserForm_Activate',0)
         $form.InsertLines($line+1,'    If modTS_Shipments.TestHowToRename Then Me.Controls("lblRef").Caption = "Changed shipment reference"')
     }

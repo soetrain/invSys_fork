@@ -84,6 +84,9 @@ Private Sub UserForm_Initialize()
     Set mPublishedGuides = Me.Controls("btnPublishedGuides")
     Set mChooseGuideActions = Me.Controls("btnChooseGuideActions")
     Set mViewActionPath = Me.Controls("btnViewActionPath"): mViewActionPath.Enabled = False
+    mViewActionPath.ControlTipText = "Compare the guide with the selected recording. Opens a read-only view."
+    mEvaluate.ControlTipText = "Check this saved recording against an expected conclusion."
+    mExpected.ControlTipText = "Add an optional business-outcome check to this recording."
     mEvaluation.MultiLine = True: mEvaluation.WordWrap = True: mEvaluation.Locked = True
     mEvaluation.ScrollBars = fmScrollBarsVertical: mEvaluationStatus.WordWrap = True
     mEvaluate.Enabled = False

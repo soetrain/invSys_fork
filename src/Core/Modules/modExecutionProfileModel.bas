@@ -34,7 +34,7 @@ Public Function NewSteps(ByVal guide As Object) As Collection
         Set step = CreateObject("Scripting.Dictionary")
         step.Add "StepId", original("StepId"): step.Add "ControlId", original("ControlId")
         step.Add "AdapterId", original("ControlId"): step.Add "AdapterVersion", 1&
-        step.Add "Inputs", modExecutionInputs.Create(CStr(original("ControlId"))): steps.Add step
+        step.Add "Inputs", modExecutionInputs.Create(CStr(original("ControlId")), modExecutionInputs.RecordedInteraction(guide, original)): steps.Add step
     Next original
     Set NewSteps = steps
 End Function
@@ -91,7 +91,7 @@ Public Function Validate(ByVal target As WarehouseTarget, ByVal model As Object)
         If Not modEvaluationModel.IsInteger(step("AdapterVersion")) Or step("AdapterVersion") <> 1 Then Exit Function
         If step("StepId") <> guide("Steps")(index)("StepId") Or step("ControlId") <> guide("Steps")(index)("ControlId") Then Exit Function
         If step("AdapterId") <> step("ControlId") Or TypeName(step("Inputs")) <> "Collection" Then Exit Function
-        If Not modExecutionInputs.Validate(CStr(step("ControlId")), step("Inputs")) Then Exit Function
+        If Not modExecutionInputs.Validate(CStr(step("ControlId")), step("Inputs"), modExecutionInputs.RecordedInteraction(guide, guide("Steps")(index))) Then Exit Function
     Next step
     For Each expected In model("ExpectedConclusion")("Steps")
         Do

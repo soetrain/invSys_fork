@@ -13,8 +13,23 @@ Public Function Supported(ByVal controlId As String) As Boolean
     End Select
 End Function
 
-Public Function Names(ByVal controlId As String) As String
+Public Function RecordedInteraction(ByVal guide As Object, ByVal step As Object) As String
+    Dim point As Object
+    If Left$(CStr(step("ControlId")), 15) <> "SHIPPING_FIELD_" Or Not guide.Exists("Route") Then Exit Function
+    For Each point In guide("Route")
+        If point("ActivityId") = step("SourceActivityId") And point("ControlId") = step("ControlId") Then
+            RecordedInteraction = CStr(point("Interaction")): Exit Function
+        End If
+    Next point
+End Function
+
+Private Function Names(ByVal controlId As String, ByVal interaction As String) As String
     Select Case controlId
+        Case "SHIPPING_FIELD_QTY"
+            If interaction = "EDITED" Then Names = "Quantity"
+        Case "SHIPPING_FIELD_REF", "SHIPPING_FIELD_SEARCH", "SHIPPING_FIELD_CARRIER"
+            If interaction = "EDITED" Then Names = "ExampleText"
+            If interaction = "SELECTED" And controlId = "SHIPPING_FIELD_CARRIER" Then Names = "LocalCarrier"
         Case "RECEIVING_SELECT_ITEM": Names = "SourceEntity"
         Case "ADMIN_DEMO_SEED": Names = "DataSet"
         Case "RECEIVING_ADD_SELECTED": Names = "Reference|Quantity|Location|LotNumber|Condition"
@@ -26,20 +41,27 @@ Public Function InputType(ByVal name As String) As String
         Case "SourceEntity": InputType = "InventoryEntity"
         Case "DataSet": InputType = "BuiltInDemoDataSet"
         Case "Quantity": InputType = "PositiveDecimalText"
-        Case "Reference", "Location": InputType = "RequiredText"
+        Case "Reference", "Location", "ExampleText": InputType = "RequiredText"
+        Case "LocalCarrier": InputType = "LocalCarrierChoice"
         Case "LotNumber": InputType = "OptionalText"
         Case "Condition": InputType = "ReceivingCondition"
     End Select
 End Function
 
-Public Function Create(ByVal controlId As String) As Collection
+Public Function Create(ByVal controlId As String, ByVal interaction As String) As Collection
     Dim result As New Collection, name As Variant, item As Object, binding As Object
-    If Names(controlId) <> "" Then
-        For Each name In Split(Names(controlId), "|")
+    If Names(controlId, interaction) <> "" Then
+        For Each name In Split(Names(controlId, interaction), "|")
             Set item = CreateObject("Scripting.Dictionary"): Set binding = CreateObject("Scripting.Dictionary")
             item.Add "Name", CStr(name): item.Add "Type", InputType(CStr(name))
             If name = "SourceEntity" Then
                 binding.Add "Kind", "Prompt": binding.Add "PromptId", "RECEIVING_SOURCE_ENTITY"
+            ElseIf name = "ExampleText" Then
+                binding.Add "Kind", "Literal": binding.Add "Value", "Training example"
+            ElseIf name = "Quantity" And controlId = "SHIPPING_FIELD_QTY" Then
+                binding.Add "Kind", "Literal": binding.Add "Value", "1"
+            ElseIf name = "LocalCarrier" Then
+                binding.Add "Kind", "Literal": binding.Add "Value", "FIRST_AVAILABLE"
             ElseIf name = "DataSet" Then
                 binding.Add "Kind", "Literal": binding.Add "Value", "R1_WORKFLOW_KIT"
             Else
@@ -70,7 +92,8 @@ Public Function ValidBinding(ByVal name As String, ByVal binding As Object) As B
         If code < 32 Or code = 127 Then Exit Function
     Next i
     Select Case name
-        Case "Reference", "Location": ValidBinding = (Trim$(value) <> "")
+        Case "Reference", "Location", "ExampleText": ValidBinding = (Trim$(value) <> "")
+        Case "LocalCarrier": ValidBinding = (value = "FIRST_AVAILABLE")
         Case "DataSet": ValidBinding = (StrComp(value, "R1_WORKFLOW_KIT", vbBinaryCompare) = 0)
         Case "LotNumber": ValidBinding = True
         Case "Condition"
@@ -89,12 +112,13 @@ Public Function ValidBinding(ByVal name As String, ByVal binding As Object) As B
 Invalid:
 End Function
 
-Public Function Validate(ByVal controlId As String, ByVal inputs As Collection) As Boolean
+Public Function Validate(ByVal controlId As String, ByVal inputs As Collection, ByVal interaction As String) As Boolean
     Dim namesList As Variant, item As Object, index As Long, expectedCount As Long
     On Error GoTo Invalid
     If Not Supported(controlId) Then Exit Function
-    If Names(controlId) <> "" Then
-        namesList = Split(Names(controlId), "|"): expectedCount = UBound(namesList) + 1
+    If Left$(controlId, 15) = "SHIPPING_FIELD_" And interaction = "" Then Exit Function
+    If Names(controlId, interaction) <> "" Then
+        namesList = Split(Names(controlId, interaction), "|"): expectedCount = UBound(namesList) + 1
     End If
     If inputs.Count <> expectedCount Then Exit Function
     For Each item In inputs

@@ -80,6 +80,7 @@ NextFitControl:
         Case "Bounds": GuideDraftControlForTest = CStr(control.Left) & "|" & CStr(control.Top) & "|" & CStr(control.Width) & "|" & CStr(control.Height) & "|" & CStr(owner.InsideWidth) & "|" & CStr(owner.InsideHeight)
         Case "Text": GuideDraftControlForTest = CStr(control.Value)
         Case "Label": GuideDraftControlForTest = CStr(control.Caption)
+        Case "Tip": GuideDraftControlForTest = CStr(control.ControlTipText)
         Case "Rows": GuideDraftControlForTest = CStr(control.ListCount)
         Case "PaintRows": owner.Repaint: GuideDraftControlForTest = CStr(control.ListCount)
         Case "Columns": GuideDraftControlForTest = CStr(control.ColumnCount)

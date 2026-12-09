@@ -41,6 +41,16 @@ function ReadGuideExpectationRecord([string]$Path) {
             if($value.SchemaVersion -eq 1){if($fields.Count -ne 24 -or $fields -contains 'Subject' -or $fields -contains 'TransferOrigin'){return $null}}
             elseif($value.SchemaVersion -eq 2){if($fields.Count -ne 25 -or $fields -contains 'Subject' -or $fields -notcontains 'TransferOrigin'){return $null}}
             elseif($value.SchemaVersion -eq 3){if($fields.Count -ne (25 + [int]($fields -contains 'TransferOrigin')) -or $fields -notcontains 'Subject'){return $null}}
+            elseif($value.SchemaVersion -eq 4){
+                $hasCompleteness=$fields -ccontains 'RouteComplete'
+                if($fields.Count -ne (26 + [int]$hasCompleteness + [int]($fields -ccontains 'TransferOrigin')) -or
+                   $fields -cnotcontains 'Subject' -or $fields -cnotcontains 'Route' -or $value.Route -isnot [array]){return $null}
+                if($hasCompleteness -and $value.RouteComplete -isnot [bool]){return $null}
+                $names='ActivityId','Caption','ControlId','ControlName','ControlType','Interaction','Location','TabOrder'
+                foreach($point in $value.Route){
+                    if(Compare-Object $names @($point.PSObject.Properties.Name|Sort-Object) -CaseSensitive){return $null}
+                }
+            }
             else{return $null}
             $body=$text.Substring(0,$match.Index)+'}';$sha=[Security.Cryptography.SHA256]::Create()
             try{$hash=[BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($body))).Replace('-','').ToLowerInvariant()}finally{$sha.Dispose()}

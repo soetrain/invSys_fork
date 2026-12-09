@@ -77,7 +77,14 @@ Public Function InputNames(ByVal context As String, ByVal token As String, ByVal
     On Error GoTo Failed
     If Not Guard(context, token, notice) Then Exit Function
     For Each step In mSteps
-        If step("StepId") = stepId Then InputNames = modExecutionInputs.Names(CStr(step("ControlId"))): Exit Function
+        If step("StepId") = stepId Then
+            Dim item As Object
+            For Each item In step("Inputs")
+                If InputNames <> "" Then InputNames = InputNames & "|"
+                InputNames = InputNames & item("Name")
+            Next item
+            Exit Function
+        End If
     Next step
 Failed:
 End Function

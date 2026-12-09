@@ -64,6 +64,7 @@ Public Function ReadDefinition(ByVal context As String, ByVal pathId As String, 
     sequenceId = mSequence: binding = mBinding
     Set definition = modTrainingJson.DecodeObject(modTrainingJson.EncodeObject(mDefinition))
     notice = mSource & ": " & CStr(definition("Steps").Count) & " expected step(s)."
+    If mHeader.Exists("Route") And mSource = "No expected conclusion selected" Then notice = "Expected conclusion is optional. Run How-To checks the recorded route in Training."
     ReadDefinition = True
     Exit Function
 Unavailable:

@@ -1,5 +1,15 @@
 # Plan 022 Slice 4be.4 Shipping recording evidence
 
+## Manual route and automatic verification, December 8, 2026
+
+The packaged Viewer started a recording, the Operations ribbon opened Shipping, and the author attached a note, edited Ref and selected a local Carrier. Native Tab reached Box and Enter reached Alternative. The initial keyboard test lost both read-only visits and reopening the note erased unattached text. After the fix, the native authoring, publication, automatic Training replay, saved result, renamed Ref and cross-warehouse guide transfer checks passed 28/28. The source field values were excluded from the journal. A fresh run checked in Step through mode could not pass.
+
+An older saved policy omitted Shipping navigation while allowing the rest of the capture. The prior package passed 53 existing checks and failed the new route-completeness assertion. The fixed package passed 54/54. Its stopped close preserves the omission marker. The user can save the permitted portion of that recording.
+
+The guide transfer receipt passed 89/89 on the isolated receipt build. The successful Export handler reports the absolute path it committed. The native manual workflow also checked the displayed path and imported the resulting file into a second warehouse. Original notes and route were retained and the import had no destination run or evaluation.
+
+The automated comparison covered a displayed caption change through the real Shipping form. Independent in-memory variants of the sealed reference and fresh run checked location, type, name, control ID, interaction kind, tab order, missing and extra steps. The destination-binding tests initially failed for Ref and Carrier. The final replay05 package passed 42/42 checks, including an edited local profile value reaching the Shipping form, the local Carrier selection, default verification without an authored conclusion and the button descriptions. All five add-ins compiled. The worker closed Excel, restored settings and verified all five hashes. Coverage of other operator controls and shipment/hold multi-selection remains open.
+
 ## Recurrent Shipping launcher disconnect, December 8, 2026
 
 The operator reported HRESULT 80010007 during Start Recording → Shipping. After the dialog closed, the running add-in could read both tables on ShippingBackend. A pristine cold lookup on a read-only copy also succeeded. The exact COM object that disconnected in the live click was unavailable for inspection.

@@ -92,7 +92,9 @@ function Test-ManualHowTo([string]$workbookName,$Fixture,$Other){
     OpenRecordingViewer
     if((BoundLibrary Open) -cne 'DELIVERED'){throw 'Recording library unavailable'}
     if((BoundLibrary Select $closed[0].ActionPathId) -cne 'SELECTED'){throw 'Saved recording not selectable'}
+    Check 'ManualHowTo.ExplainsReadOnlyComparison' ((BoundControl 'btnViewActionPath' Tip '' 'frmActionPaths') -match 'compare' -and (BoundControl 'btnEvaluatePath' Tip '' 'frmActionPaths') -match 'saved recording')
     if((BoundControl 'btnCreateGuide' Click '' 'frmActionPaths') -cne 'DELIVERED'){throw 'Guide editor unavailable'}
+    Check 'ManualHowTo.ExplainsOptionalConclusion' ((BoundControl 'lblGuideExpectationSummary' Label '' 'frmActionPathGuide') -match 'optional')
     [void](BoundControl 'txtGuideSubject' Write 'Dispatch' 'frmActionPathGuide')
     [void](BoundControl 'txtGuideName' Write 'Dispatcher training' 'frmActionPathGuide')
     [void](BoundControl 'btnSaveGuide' Click '' 'frmActionPathGuide')
@@ -109,9 +111,23 @@ function Test-ManualHowTo([string]$workbookName,$Fixture,$Other){
         $configured=(BoundControl '' Count '' $profile) -ceq '1'
         Check 'ManualHowTo.CanBindWithoutAuthoredConclusion' $configured
         if($configured){
+            $refStep=@($guides[0].Steps|Where-Object ControlId -ceq 'SHIPPING_FIELD_REF')[0]
+            $ids=@((BoundControl 'lstExecutionSteps' Values '' $profile) -split "`n" | Where-Object {$_ -ne ''})
+            $index=[Array]::IndexOf($ids,$refStep.StepId)
+            if($index -lt 0){throw 'Reference step missing from local profile'}
+            [void](BoundControl 'lstExecutionSteps' Select ([string]$index) $profile)
+            [void](BoundControl 'cboExecutionInput' Write 'ExampleText' $profile)
+            [void](BoundControl 'cboExecutionBinding' Write 'Literal' $profile)
+            [void](BoundControl 'txtExecutionValue' Write 'Destination training example' $profile)
+            [void](BoundControl 'btnApplyExecutionInput' Click '' $profile)
             [void](BoundControl 'btnSaveExecutionProfile' Click '' $profile)
             [void](BoundControl 'btnCloseExecution' Click '' $profile)
         }
+        $profiles=@(Get-ChildItem -LiteralPath (Join-Path $journalRoot 'ExecutionProfiles') -Filter '*.json' -File -EA SilentlyContinue | ForEach-Object {Get-Content -Raw -LiteralPath $_.FullName|ConvertFrom-Json})
+        $editBindings=@($profiles.Steps | Where-Object ControlId -ceq 'SHIPPING_FIELD_REF' | ForEach-Object Inputs)
+        $choiceBindings=@($profiles.Steps | Where-Object ControlId -ceq 'SHIPPING_FIELD_CARRIER' | ForEach-Object Inputs)
+        Check 'ManualHowTo.LocalTypedEditBinding' ($editBindings.Count -eq 1 -and $editBindings[0].Type -ceq 'RequiredText' -and $editBindings[0].Binding.Value -ceq 'Destination training example')
+        Check 'ManualHowTo.LocalCarrierChoiceBinding' ($choiceBindings.Count -eq 1 -and $choiceBindings[0].Binding.Value -ceq 'FIRST_AVAILABLE')
         [void](BoundControl 'btnRunHowTo' Click)
         $runner='frmActionPathRun'
         $started=(BoundControl 'btnStartRun' Click '' $runner) -ceq 'DELIVERED'
@@ -119,6 +135,7 @@ function Test-ManualHowTo([string]$workbookName,$Fixture,$Other){
         $report=BoundControl 'txtRunVerification' Text '' $runner
         Check 'ManualHowTo.AutomaticRunVerifiesRecordedEndpoint' ($started -and $report -match '^Passed' -and $report -match 'endpoint')
         if($started){
+            Check 'ManualHowTo.ReplayUsedBoundLocalExample' ((Run 'invSys.Operations.xlam' 'modTS_Shipments.SawBoundExampleForTest') -eq $true)
             [void](BoundControl 'btnVerifyRun' Click '' $runner)
             $proofs=@(Get-ChildItem -LiteralPath (Join-Path $journalRoot 'Evaluations') -File -Filter '*.json' -EA SilentlyContinue | ForEach-Object { Get-Content -Raw -LiteralPath $_.FullName | ConvertFrom-Json })
             Check 'ManualHowTo.SavedRepeatableProof' ($proofs.Count -eq 2 -and $proofs[0].EvaluationId -cne $proofs[1].EvaluationId -and $proofs[0].RunSha256 -ceq $proofs[1].RunSha256 -and $proofs[0].ResultState -ceq 'Passed' -and $proofs[0].Guide.ContentSha256 -ceq $guides[0].ContentSha256 -and $proofs[0].JournalSha256 -match '^[0-9a-fA-F]{64}$' -and $proofs[0].RunSha256 -match '^[0-9a-fA-F]{64}$')
