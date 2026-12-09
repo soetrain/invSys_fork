@@ -104,7 +104,7 @@ Public Function Validate(ByVal target As WarehouseTarget, ByVal model As Object)
 Invalid:
 End Function
 
-Private Function ValidReference(ByVal value As Object, ByVal idField As String) As Boolean
+Public Function ValidReference(ByVal value As Object, ByVal idField As String) As Boolean
     Dim field As Variant
     If Not modEvaluationModel.HasFields(value, idField & "|Version|RecordId|ContentSha256") Then Exit Function
     If Not modEvaluationModel.IsInteger(value("Version")) Or value("Version") < 1 Then Exit Function

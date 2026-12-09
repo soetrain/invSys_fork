@@ -143,6 +143,13 @@ Public Function ReadSaved(ByVal context As String, ByVal pathId As String, ByVal
     notice = "Incomplete evidence: the saved diagnostic result cannot be verified."
     If records Is Nothing Then Exit Function
     If Not modPathExpectation.MatchesHeader(context, pathId, header) Then Exit Function
+    If result("SchemaVersion") = 2 Then
+        Set visible = modEvaluationMatches.PolicyControls(policy, False)
+        If Not modRouteEvaluation.ReadSummary(target, result, header, visible, text) Then Exit Function
+        If context <> modActivity.CaptureContext() Or binding <> modPathExpectation.SelectionBinding(context, pathId) Then GoTo Invalid
+        notice = "Saved automatic route check " & evaluationId & ".": ReadSaved = True
+        Exit Function
+    End If
     If Not modEvaluationJournal.Matches(result, header, records) Then Exit Function
     If result("ExpectationSource") = "Guide expectation" Then
         If Not modGuideExpectation.Matches(context, result("Guide"), result("ExpectedConclusion"), notice) Then Exit Function

@@ -24,8 +24,10 @@ Public Function Eligible(ByVal guide As Object, ByRef notice As String) As Boole
     notice = "": Eligible = True
 End Function
 
-Public Function Compare(ByVal guide As Object, ByVal run As Object, ByVal header As Object) As String
+Public Function Compare(ByVal guide As Object, ByVal run As Object, ByVal header As Object, ByRef code As String, _
+                        ByRef stepNumber As Long, ByRef difference As String) As String
     Dim index As Long, field As Variant, expected As Object, actual As Object, row As Object
+    code = "INCOMPLETE": stepNumber = 0: difference = ""
     Compare = "Incomplete: verification requires a fresh automatic Training run."
     If run("Mode") <> "RunAll" Or Not header.Exists("Route") Then Exit Function
     If header("SequenceId") = guide("SourceRun")("SequenceId") Or header("SequenceId") <> run("Recording")("SequenceId") Then Exit Function
@@ -33,16 +35,19 @@ Public Function Compare(ByVal guide As Object, ByVal run As Object, ByVal header
     For Each expected In guide("Route")
         index = index + 1
         If index > header("Route").Count Or index > run("Steps").Count Then
+            code = "STEP_MISSING": stepNumber = index
             Compare = "Failed at step " & index & ". Expected " & expected("Caption") & ". The automatic run stopped before completing this step."
             Exit Function
         End If
         Set actual = header("Route")(index): Set row = run("Steps")(index)
         If row("State") <> "Completed" Or row("ActivityId") <> actual("ActivityId") Or row("StepId") <> guide("Steps")(index)("StepId") Then
+            code = "STEP_UNFINISHED": stepNumber = index
             Compare = "Failed at step " & index & ". The automatic run did not complete " & expected("Caption") & "."
             Exit Function
         End If
         For Each field In Array("ControlId", "ControlType", "ControlName", "Caption", "Location", "TabOrder", "Interaction")
             If StrComp(CStr(expected(field)), CStr(actual(field)), vbBinaryCompare) <> 0 Then
+                code = "CONTROL_CHANGED": stepNumber = index: difference = CStr(field)
                 Compare = "Failed at step " & index & " (" & expected("Caption") & "). " & field & _
                     " changed from [" & expected(field) & "] to [" & actual(field) & "]."
                 Exit Function
@@ -50,8 +55,10 @@ Public Function Compare(ByVal guide As Object, ByVal run As Object, ByVal header
         Next field
     Next expected
     If header("Route").Count <> index Then
+        code = "EXTRA_STEP": stepNumber = index + 1
         Compare = "Failed at step " & (index + 1) & ". An additional control followed the recorded endpoint."
     ElseIf run("State") = "Completed" And header("RecordType") = "Close" And header("Lifecycle") = "Stopped" Then
+        code = "ENDPOINT_REACHED": stepNumber = index
         Compare = "Passed. The automatic Training run reached the recorded endpoint (" & _
             guide("Route")(index)("Caption") & ") in " & index & " step(s)."
     End If

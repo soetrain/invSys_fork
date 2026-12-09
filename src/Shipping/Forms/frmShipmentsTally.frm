@@ -2879,10 +2879,7 @@ Private Function AddButton(ByVal name As String, _
     Set AddButton = Me.Controls.Add("Forms.CommandButton.1", name, True)
     With AddButton
         .Caption = caption
-        .Left = leftPos
-        .Top = topPos
-        .Width = widthVal
-        .Height = heightVal
+        .Move leftPos, topPos, widthVal, heightVal
     End With
 End Function
 

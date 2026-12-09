@@ -1,5 +1,5 @@
 # Use actual packaged Shipping, floating recorder and review controls.
-function Test-ManualHowTo([string]$workbookName,$Fixture){
+function Test-ManualHowTo([string]$workbookName,$Fixture,$Other){
     . (Join-Path $PSScriptRoot 'Slice4beGuideTestActions.ps1')
     $opened=Run 'invSys.Operations.xlam' 'modTS_Shipments.TestShippingRibbonEntry' @(0)
     if($opened -cne $excel.Workbooks.Item($workbookName).FullName){throw 'Shipping form fixture did not open'}
@@ -82,8 +82,8 @@ function Test-ManualHowTo([string]$workbookName,$Fixture){
         Check 'ManualHowTo.AutomaticRunVerifiesRecordedEndpoint' ($started -and $report -match '^Passed' -and $report -match 'endpoint')
         if($started){
             [void](BoundControl 'btnVerifyRun' Click '' $runner)
-            $proofs=@(Get-ChildItem -LiteralPath (Join-Path $journalRoot 'RouteProofs') -File -Filter '*.json' -EA SilentlyContinue | ForEach-Object { Get-Content -Raw -LiteralPath $_.FullName | ConvertFrom-Json })
-            Check 'ManualHowTo.SavedRepeatableProof' ($proofs.Count -eq 1 -and $proofs[0].ResultState -ceq 'Passed' -and $proofs[0].Guide.ContentSha256 -ceq $guides[0].ContentSha256 -and $proofs[0].JournalSha256 -match '^[0-9a-fA-F]{64}$' -and $proofs[0].RunSha256 -match '^[0-9a-fA-F]{64}$')
+            $proofs=@(Get-ChildItem -LiteralPath (Join-Path $journalRoot 'Evaluations') -File -Filter '*.json' -EA SilentlyContinue | ForEach-Object { Get-Content -Raw -LiteralPath $_.FullName | ConvertFrom-Json })
+            Check 'ManualHowTo.SavedRepeatableProof' ($proofs.Count -eq 2 -and $proofs[0].EvaluationId -cne $proofs[1].EvaluationId -and $proofs[0].RunSha256 -ceq $proofs[1].RunSha256 -and $proofs[0].ResultState -ceq 'Passed' -and $proofs[0].Guide.ContentSha256 -ceq $guides[0].ContentSha256 -and $proofs[0].JournalSha256 -match '^[0-9a-fA-F]{64}$' -and $proofs[0].RunSha256 -match '^[0-9a-fA-F]{64}$')
 
             [void](BoundControl 'btnCloseRun' Click '' $runner)
             [void](Run 'invSys.Operations.xlam' 'modTS_Shipments.RenameHowToFieldForTest')
@@ -92,6 +92,28 @@ function Test-ManualHowTo([string]$workbookName,$Fixture){
             [void](BoundControl 'btnVerifyRun' Click '' $runner)
             $drift=BoundControl 'txtRunVerification' Text '' $runner
             Check 'ManualHowTo.RenamedFieldFailsWithFirstDifference' ($drift -match '^Failed at step' -and $drift.Contains('Ref') -and $drift.Contains('Changed shipment reference'))
+            $failedProof=@(Get-ChildItem -LiteralPath (Join-Path $journalRoot 'Evaluations') -Filter '*.json' -File -EA SilentlyContinue | ForEach-Object {Get-Content -Raw -LiteralPath $_.FullName | ConvertFrom-Json} | Where-Object ResultState -ceq 'Failed')
+            Check 'ManualHowTo.DriftResultRetainsFailingStep' ($failedProof.Count -eq 1 -and $failedProof[0].ResultCode -ceq 'CONTROL_CHANGED' -and $failedProof[0].Difference -ceq 'Caption' -and $failedProof[0].StepNumber -gt 1)
+        }
+        if($null -ne $Other){
+            if(-not $guideTransferDialogProbeInstalled){throw 'Disposable file picker unavailable before export'}
+            . (Join-Path $PSScriptRoot 'Slice4beGuideTransferWire.ps1')
+            [void](BoundControl 'btnCloseRun' Click '' $runner)
+            BoundSelect $guides[0]
+            $path=Join-Path $runRoot 'shipping-route-transfer.json'
+            TransferSetFile $path
+            [void](BoundControl 'btnExportGuide' Click)
+            $exported=(Test-Path -LiteralPath $path -PathType Leaf)
+            Check 'ManualHowTo.ExportConfirmsSelectedPath' ($exported -and (BoundControl 'lblPublishedGuideStatus' Label).Contains($path))
+            if($exported){
+                TransferOpen $Other
+                TransferSetFile $path
+                [void](BoundControl 'btnImportGuide' Click)
+                $destination=Join-Path $Other.Root ('Training/ActionPaths/'+$Other.Warehouse)
+                $imports=@(Get-ChildItem -LiteralPath (Join-Path $destination 'Guides') -Filter '*.json' -File -EA SilentlyContinue | ForEach-Object {Get-Content -Raw -LiteralPath $_.FullName | ConvertFrom-Json})
+                Check 'ManualHowTo.ImportRetainsRouteAndNote' ($imports.Count -eq 1 -and $imports[0].ActionPathId -cne $guides[0].ActionPathId -and (TransferJson $imports[0].Route) -ceq (TransferJson $guides[0].Route) -and (TransferJson $imports[0].Steps) -ceq (TransferJson $guides[0].Steps))
+                Check 'ManualHowTo.ImportNeedsFreshLocalProof' (!(Test-Path -LiteralPath (Join-Path $destination 'Runs')) -and !(Test-Path -LiteralPath (Join-Path $destination 'Evaluations')))
+            }
         }
     }
 }

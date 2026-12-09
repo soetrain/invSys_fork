@@ -65,6 +65,7 @@ Public Function Validate(ByVal model As Object, ByVal warehouseId As String) As 
     Dim field As Variant, value As Variant, steps As Object, used As Object, actors As Object, entry As Object, id As String
     Dim order As Object, index As Long, lastStep As Long, lastOrdinal As Long, reasonSet As Object
     On Error GoTo Invalid
+    If model("SchemaVersion") = 2 Then Validate = modRouteEvaluation.Valid(model, warehouseId): Exit Function
     If Not HasFields(model, FIELDS) Then Exit Function
     For Each field In model.Keys
         If InStr(NUMBERS, "|" & CStr(field) & "|") > 0 Then

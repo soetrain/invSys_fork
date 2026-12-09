@@ -28,6 +28,8 @@ End Property
 '@)
     $form=$project.VBComponents.Item('frmShipmentsTally').CodeModule
     if($ManualHowToOnly){
+        . (Join-Path $PSScriptRoot 'Slice4beGuideTransfer.ps1')
+        Install-GuideTransferPickerProbe
         $module=$project.VBComponents.Item('modTS_Shipments').CodeModule
         $module.InsertLines($module.CountOfDeclarationLines+1,'Public TestHowToRename As Boolean')
         $module.AddFromString("Public Sub RenameHowToFieldForTest()`r`n    TestHowToRename = True`r`nEnd Sub")
@@ -140,7 +142,7 @@ function Test-ShippingRecordingLauncher($Fixture) {
         $name=$Fixture.Warehouse+'.Shipping.Operator.xlsm'
         if($ManualHowToOnly){
             . (Join-Path $PSScriptRoot 'Slice4beManualHowTo.ps1')
-            Test-ManualHowTo $name $Fixture
+            Test-ManualHowTo $name $Fixture $b
             return
         }
         if($ShippingRecordingReopenOnly){

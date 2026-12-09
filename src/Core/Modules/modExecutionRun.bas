@@ -408,9 +408,8 @@ Public Function Verify(ByVal context As String, ByVal token As String, ByRef tex
     If header("RecordType") <> "Close" Or header("SequenceId") <> mRun("Recording")("SequenceId") Then Exit Function
     If mGuide.Exists("Route") And mGuide("ExpectedConclusion")("TerminalKind") = "None" Then
         If Not Guard(context, token, notice) Then Exit Function
-        text = modAutomaticGuideProof.Compare(mGuide, saved, header)
-        notice = "Verified against saved automatic run " & saved("RunId") & ", revision " & saved("Revision") & "."
-        Verify = True: Exit Function
+        Verify = modRouteEvaluation.Evaluate(mTarget, mGuide, saved, header, text, notice)
+        Exit Function
     End If
     pathId = CStr(header("ActionPathId"))
     modPathExpectation.BindRun context, header
