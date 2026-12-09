@@ -30,6 +30,8 @@ function Test-GuideTransferRoundTrip($Fixture,$Other,$Guide) {
         $exportClicked=(BoundControl 'btnExportGuide' 'Click') -ceq 'DELIVERED'
         $package=TransferRead $export 'GuideTransfer' 1 $fields
         $exported=$null -ne $package
+        $status=BoundControl 'lblPublishedGuideStatus' 'Label'
+        Check 'GuideTransfer.Export.SuccessShowsFullDestination' ($exportClicked -and $exported -and $status.Contains($export))
         Check 'GuideTransfer.Export.ActualHandlerWritesSealedExactVersion' ($exportClicked -and $exported -and $package.Guide.ContentSha256 -ceq $source.ContentSha256 -and [IO.File]::ReadAllText($export).Contains('"Guide":'+$raw))
         Check 'GuideTransfer.Export.PreservesSourceAndOtherWarehouse' ((BoundSame $sourcePins (TransferPins $Fixture.Root)) -and (BoundSame $otherPins (TransferPins $Other.Root)))
         $known=Join-Path $files 'known-valid-guide.json'

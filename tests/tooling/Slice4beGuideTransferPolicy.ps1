@@ -90,7 +90,7 @@ function Test-GuideTransferPolicy($Fixture,$Other,$Guide) {
         switch($Case){
             Success {
                 $outcome='COMPLETED'
-                if($Mode -ceq 'Export'){$path=Join-Path $files ($policyMode+'-export.json');$message='Guide exported.'}
+                if($Mode -ceq 'Export'){$path=Join-Path $files ($policyMode+'-export.json');$message='Guide exported to '+$path}
                 else{$path=$packagePath;$message='Guide imported. Imported origin evidence; not locally observed.'}
             }
             Rejected {

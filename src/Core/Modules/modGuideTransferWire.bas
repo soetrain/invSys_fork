@@ -75,7 +75,7 @@ Public Function WriteNew(ByVal path As String, ByVal content As String, ByRef no
     stream.Write content: stream.Close: Set stream = Nothing
     If modRecordingJournal.ReadText(pending) <> content Then GoTo Failed
     Name pending As path
-    pending = "": WriteNew = True: notice = "Guide exported.": outcome = "COMPLETED"
+    pending = "": WriteNew = True: notice = "Guide exported to " & path: outcome = "COMPLETED"
     Exit Function
 Failed:
     outcome = "FAILED"

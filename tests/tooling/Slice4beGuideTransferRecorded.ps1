@@ -105,7 +105,7 @@ function Test-GuideTransferRecorded($Fixture,$Other,$Guide) {
                     $owner=$owner -and $null -ne $wire -and $wire.Guide.ContentSha256 -ceq $Guide.ContentSha256
                 }elseif($mode -ceq 'Export' -and $kind -notin @('Cancel','Rejected','PickerFailure')){$owner=$owner -and -not(Test-Path -LiteralPath $path)}
                 Check ($label+'.ExactOwnerEffect') $owner
-                $message=if($mode -ceq 'Export'){'Guide exported.'}else{'Guide imported. Imported origin evidence; not locally observed.'}
+                $message=if($mode -ceq 'Export'){'Guide exported to '+$path}else{'Guide imported. Imported origin evidence; not locally observed.'}
                 switch($kind){
                     PolicyChanged {$message+="`r`nTracking unavailable: the tracking policy changed during this action."}
                     PolicyUnreadable {$message+="`r`nTracking unavailable: the saved tracking policy is invalid."}
