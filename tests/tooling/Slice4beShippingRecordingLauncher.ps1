@@ -35,6 +35,34 @@ End Property
         $module=$project.VBComponents.Item('modTS_Shipments').CodeModule
         $module.InsertLines($module.CountOfDeclarationLines+1,'Public TestHowToRename As Boolean')
         $module.AddFromString("Public Sub RenameHowToFieldForTest()`r`n    TestHowToRename = True`r`nEnd Sub")
+        $module.InsertLines($module.CountOfDeclarationLines+1,'Public TestRemoveShippingClose As Boolean')
+        $module.AddFromString(@'
+Public Sub SetMissingShippingButtonForTest(ByVal removeButton As Boolean)
+    Dim candidate As Object
+    TestHowToRename = False
+    TestRemoveShippingClose = removeButton
+    For Each candidate In VBA.UserForms
+        If TypeOf candidate Is frmShipmentsTally Then Unload candidate: Exit For
+    Next candidate
+End Sub
+Public Function IsShippingCloseAbsentForTest() As Boolean
+    Dim candidate As Object, item As Object
+    For Each candidate In VBA.UserForms
+        If TypeOf candidate Is frmShipmentsTally Then
+            If candidate.Visible Then
+                For Each item In candidate.Controls
+                    If item.Name = "btnClose" Then Exit Function
+                Next item
+                IsShippingCloseAbsentForTest = True
+                Exit Function
+            End If
+        End If
+    Next candidate
+End Function
+'@)
+        $endActivate=$form.ProcBodyLine('UserForm_Activate',0)
+        while($form.Lines($endActivate,1).Trim() -cne 'End Sub'){$endActivate++}
+        $form.InsertLines($endActivate,'    If modTS_Shipments.TestRemoveShippingClose And Not mBtnClose Is Nothing Then Set mBtnClose = Nothing: Me.Controls.Remove "btnClose"')
         $module.InsertLines($module.CountOfDeclarationLines+1,'Public TestLocalExampleUsed As Boolean')
         $module.AddFromString("Public Function SawBoundExampleForTest() As Boolean`r`n    SawBoundExampleForTest = TestLocalExampleUsed`r`nEnd Function")
         $line=$form.ProcBodyLine('mBtnClose_Click',0)

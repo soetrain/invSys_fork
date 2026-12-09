@@ -5,7 +5,7 @@ function Install-ReceivingRunCloseProbe {
     $form=$project.VBComponents.Item('frmActionPathRun').CodeModule
     $start=$form.ProcStartLine('DispatchSteps',0);$count=$form.ProcCountLines('DispatchSteps',0)
     $body=$form.Lines($start,$count)
-    $anchor='        completed = modExecutionRun.FinishStep(mContext, mToken, delivered, notice)'
+    $anchor='        completed = modExecutionRun.FinishStep(mContext, mToken, delivered, notice'
     if(-not $body.Contains($anchor)){throw 'Run close probe requires the actual owner-return boundary.'}
     $body=$body.Replace($anchor,('        TestRunClose.DeliverForTest Me'+"`r`n"+$anchor))
     $form.DeleteLines($start,$count);$form.InsertLines($start,$body)

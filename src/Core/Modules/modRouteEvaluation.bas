@@ -8,7 +8,7 @@ Private Function StateFor(ByVal code As String) As String
     Select Case code
         Case "ENDPOINT_REACHED": StateFor = "Passed"
         Case "INCOMPLETE": StateFor = "Incomplete"
-        Case "STEP_MISSING", "STEP_UNFINISHED", "CONTROL_CHANGED", "EXTRA_STEP": StateFor = "Failed"
+        Case "STEP_MISSING", "STEP_UNFINISHED", "CONTROL_CHANGED", "CONTROL_MISSING", "EXTRA_STEP": StateFor = "Failed"
     End Select
 End Function
 

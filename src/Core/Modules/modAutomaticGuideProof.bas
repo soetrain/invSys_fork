@@ -27,6 +27,14 @@ Public Function Eligible(ByVal guide As Object, ByRef notice As String) As Boole
     notice = "": Eligible = True
 End Function
 
+Public Function MissingControlMessage(ByVal stepNumber As Long, ByVal point As Object) As String
+    Dim kind As String
+    kind = CStr(point("ControlType"))
+    If kind = "CommandButton" Then kind = "button"
+    MissingControlMessage = "Failed at step " & stepNumber & ". The " & point("Caption") & " " & kind & _
+        " is missing from " & point("Location") & "."
+End Function
+
 Public Function Compare(ByVal guide As Object, ByVal run As Object, ByVal header As Object, ByRef code As String, _
                         ByRef stepNumber As Long, ByRef difference As String) As String
     Dim index As Long, field As Variant, expected As Object, actual As Object, row As Object
@@ -42,6 +50,14 @@ Public Function Compare(ByVal guide As Object, ByVal run As Object, ByVal header
     For Each expected In guide("Route")
         index = index + 1
         If index > header("Route").Count Or index > run("Steps").Count Then
+            If index = run("Steps").Count And run("State") = "Failed" And run("ReasonCode") = "CONTROL_MISSING" Then
+                Set row = run("Steps")(index)
+                If row("ReasonCode") = "CONTROL_MISSING" And row("State") = "Failed" And _
+                   row("StepId") = guide("Steps")(index)("StepId") And row("ControlId") = expected("ControlId") Then
+                    code = "CONTROL_MISSING": stepNumber = index
+                    Compare = MissingControlMessage(index, expected): Exit Function
+                End If
+            End If
             code = "STEP_MISSING": stepNumber = index
             Compare = "Failed at step " & index & ". Expected " & expected("Caption") & ". The automatic run stopped before completing this step."
             Exit Function

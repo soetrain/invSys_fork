@@ -1,5 +1,15 @@
 # Plan 022 Slice 4be.4 Shipping recording evidence
 
+## Required endpoint button removed from a published guide
+
+The native packaged regression in `Slice4beManualHowTo.ps1` publishes the Shipping route with its Close button present. A disposable form probe removes the actual runtime button before replay. The test enumerates the displayed form to establish absence, inspects the runner status immediately after Start and after Verify, and reads the sealed evaluation for the exact guide and step. Cleanup reloads the ordinary Shipping form. The same published guide must then reach its endpoint. On the preceding package the removal and restoration checks passed, but the immediate message, Verify explanation and stored failure reason failed (44 pass, three fail). The corrected package passed all 47 checks unattended. Start displayed “Failed at step 8. The Close button is missing from Shipping Shipments / Shell.” Verify saved CONTROL_MISSING at step 8, and the restored form passed using the same publication. Both runs closed Excel, restored the local settings and preserved all five original package hashes.
+
+The isolated test controller used the following worker invocation. It captured station settings before launch, then waited for Excel to close and restored those settings after the worker exited.
+
+```powershell
+.\tests\tooling\Test-Slice4beConfigCommands.ps1 -DeployRoot 'deploy/validation-manual-guide-route-missingbutton01' -Phase GREEN -ManualHowToOnly -VisibleExcelForTest -CheckViewerPublishedRead -CompileEvaluationProbesForTest -ViewerStartupPackageStateForTest SavedCopies -WaitForExcelReadyForTest -ExcelReadyReadLimitForTest 40
+```
+
 ## Manual route and automatic verification, December 8, 2026
 
 The packaged Viewer started a recording, the Operations ribbon opened Shipping, and the author attached a note, edited Ref and selected a local Carrier. Native Tab reached Box and Enter reached Alternative. The initial keyboard test lost both read-only visits and reopening the note erased unattached text. After the fix, the native authoring, publication, automatic Training replay, saved result, renamed Ref and cross-warehouse guide transfer checks passed 28/28. The source field values were excluded from the journal. A fresh run checked in Step through mode could not pass.

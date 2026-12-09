@@ -160,6 +160,33 @@ function Test-ManualHowTo([string]$workbookName,$Fixture,$Other){
             Check 'ManualHowTo.RenamedFieldFailsWithFirstDifference' ($drift -match '^Failed at step' -and $drift.Contains('Ref') -and $drift.Contains('Changed shipment reference'))
             $failedProof=@(Get-ChildItem -LiteralPath (Join-Path $journalRoot 'Evaluations') -Filter '*.json' -File -EA SilentlyContinue | ForEach-Object {Get-Content -Raw -LiteralPath $_.FullName | ConvertFrom-Json} | Where-Object ResultState -ceq 'Failed')
             Check 'ManualHowTo.DriftResultRetainsFailingStep' ($failedProof.Count -eq 1 -and $failedProof[0].ResultCode -ceq 'CONTROL_CHANGED' -and $failedProof[0].Difference -ceq 'Caption' -and $failedProof[0].StepNumber -gt 1)
+            [void](BoundControl 'btnCloseRun' Click '' $runner)
+            $finalStep=$guides[0].Route.Count
+            $endpoint=$guides[0].Route[$finalStep-1]
+            if($endpoint.ControlName -cne 'btnClose'){throw 'Published guide must end on the real Shipping Close button'}
+            $stepPattern="^Failed at step $finalStep\b"
+            try{
+                [void](Run 'invSys.Operations.xlam' 'modTS_Shipments.SetMissingShippingButtonForTest' @($true))
+                [void](BoundControl 'btnRunHowTo' Click)
+                [void](BoundControl 'btnStartRun' Click '' $runner)
+                Check 'ManualHowTo.RequiredButtonActuallyRemoved' ((Run 'invSys.Operations.xlam' 'modTS_Shipments.IsShippingCloseAbsentForTest') -eq $true)
+                $status=BoundControl 'lblRunStatus' Label '' $runner
+                [void](BoundControl 'btnVerifyRun' Click '' $runner)
+                $verified=BoundControl 'txtRunVerification' Text '' $runner
+                if($status -match $stepPattern){Write-Host ("Missing-button runner message: " + $status)}
+                foreach($view in @{Run=$status;Verify=$verified}.GetEnumerator()){
+                    Check "ManualHowTo.MissingButtonExplainedAt$($view.Key)" ($view.Value -match $stepPattern -and $view.Value.Contains($endpoint.Caption) -and $view.Value -match 'Shipping' -and $view.Value -match '(missing|could not find|no longer available)')
+                }
+                $missing=@(Get-ChildItem -LiteralPath (Join-Path $journalRoot 'Evaluations') -Filter '*.json' -File | ForEach-Object {Get-Content -Raw -LiteralPath $_.FullName | ConvertFrom-Json} | Where-Object {$_.ResultCode -ceq 'CONTROL_MISSING'})
+                Check 'ManualHowTo.MissingButtonSavedAtExactStep' ($missing.Count -eq 1 -and $missing[0].ResultState -ceq 'Failed' -and $missing[0].StepNumber -eq $finalStep -and $missing[0].Guide.ContentSha256 -ceq $guides[0].ContentSha256)
+            }finally{
+                [void](BoundControl 'btnCloseRun' Click '' $runner)
+                [void](Run 'invSys.Operations.xlam' 'modTS_Shipments.SetMissingShippingButtonForTest' @($false))
+            }
+            [void](BoundControl 'btnRunHowTo' Click)
+            [void](BoundControl 'btnStartRun' Click '' $runner)
+            [void](BoundControl 'btnVerifyRun' Click '' $runner)
+            Check 'ManualHowTo.SameGuidePassesAfterButtonRestored' ((BoundControl 'txtRunVerification' Text '' $runner) -match '^Passed.*endpoint')
         }
         if($null -ne $Other){
             if(-not $guideTransferDialogProbeInstalled){throw 'Disposable file picker unavailable before export'}

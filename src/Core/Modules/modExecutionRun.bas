@@ -294,14 +294,24 @@ Public Function PendingSeed(ByVal token As String, ByVal stepId As String, ByVal
 Failed:
 End Function
 
-Public Function FinishStep(ByVal context As String, ByVal token As String, ByVal delivered As Boolean, ByRef notice As String) As Boolean
+Public Function FinishStep(ByVal context As String, ByVal token As String, ByVal delivered As Boolean, ByRef notice As String, _
+                           Optional ByVal controlMissing As Boolean = False) As Boolean
     Dim header As Object, observations As Collection, entry As Object, outcome As Object, attempt As Object, definition As Object
-    Dim index As Long, controlId As String, valid As Boolean, refs As New Collection, outputs As New Collection, current As Boolean
+    Dim controlId As String, valid As Boolean, refs As New Collection, outputs As New Collection
+    Dim confirmedMissing As Boolean, point As Object
     On Error GoTo Failed
     If Not Matches(context, token) Or mPending = 0 Or mRun Is Nothing Then Exit Function
     controlId = CStr(mProfile("Steps")(mPending)("ControlId"))
     If controlId = modOperatorStepEvidence.CONTROL_ID Then Exit Function
     If modRecordingSession.ExecutionEvidence(context, header, observations) Then
+        If controlMissing And Not delivered And mGuide.Exists("Route") And header("SequenceId") = mRun("Recording")("SequenceId") And observations.Count = mBefore Then
+            If mPending <= mGuide("Route").Count Then
+                Set point = mGuide("Route")(mPending)
+                If point("ControlId") = controlId And point("ActivityId") = mGuide("Steps")(mPending)("SourceActivityId") Then
+                    confirmedMissing = Guard(context, token, notice)
+                End If
+            End If
+        End If
         If header("SequenceId") = mRun("Recording")("SequenceId") And observations.Count = mBefore + 2 Then
             Set attempt = observations(mBefore + 1): Set outcome = observations(mBefore + 2)
             valid = (attempt("OutcomeCode") = "REQUESTED" And attempt("ControlId") = controlId And _
@@ -312,7 +322,9 @@ Public Function FinishStep(ByVal context As String, ByVal token As String, ByVal
     entry.Add "StepId", mProfile("Steps")(mPending)("StepId"): entry.Add "ControlId", controlId
     entry.Add "State", "Unknown": entry.Add "ReasonCode", "CAPTURE_UNAVAILABLE": entry.Add "ActivityId", ""
     entry.Add "SourceEventRefs", refs: entry.Add "Outputs", outputs
-    If valid Then
+    If confirmedMissing Then
+        entry("State") = "Failed": entry("ReasonCode") = "CONTROL_MISSING"
+    ElseIf valid Then
         entry("ActivityId") = outcome("ActivityId"): entry("ReasonCode") = outcome("OutcomeCode")
         Set entry("SourceEventRefs") = outcome("SourceEventRefs")
         entry("State") = "Failed"
@@ -320,6 +332,7 @@ Public Function FinishStep(ByVal context As String, ByVal token As String, ByVal
     End If
     mRun("Steps").Add entry: mPending = 0
     If Not SaveRevision(notice) Then Exit Function
+    If confirmedMissing Then EndRun "Failed", "CONTROL_MISSING", notice: Exit Function
     If entry("State") <> "Completed" Then EndRun CStr(entry("State")), "OWNER_NOT_COMPLETED", notice: Exit Function
     If Not Guard(context, token, notice) Then EndRun "Blocked", "CONTEXT_CHANGED", notice: Exit Function
     If Not modRecordingSession.ActiveFor(context) Then EndRun "Blocked", "CAPTURE_UNAVAILABLE", notice: Exit Function
@@ -379,7 +392,12 @@ Private Sub EndRun(ByVal state As String, ByVal reason As String, ByRef notice A
         If Not closed And state = "Completed" Then state = "Unknown": reason = "CAPTURE_UNAVAILABLE"
     End If
     mRun("State") = state: mRun("ReasonCode") = reason
-    If SaveRevision(notice) Then notice = state & IIf(reason = "", ". Dispatch is complete; select Verify run for business proof.", ": " & Replace$(LCase$(reason), "_", " ") & ". Partial work was preserved.")
+    If Not SaveRevision(notice) Then Exit Sub
+    If reason = "CONTROL_MISSING" Then
+        notice = modAutomaticGuideProof.MissingControlMessage(mRun("Steps").Count, mGuide("Route")(mRun("Steps").Count))
+    Else
+        notice = state & IIf(reason = "", ". Dispatch is complete; select Verify run for business proof.", ": " & Replace$(LCase$(reason), "_", " ") & ". Partial work was preserved.")
+    End If
 End Sub
 
 Public Sub RequestStop(ByVal context As String, ByVal token As String, ByRef notice As String)

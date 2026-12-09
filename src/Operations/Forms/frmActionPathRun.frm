@@ -145,7 +145,7 @@ End Sub
 
 Private Sub DispatchSteps(ByVal allSteps As Boolean)
     Dim controlId As String, inputs As String, notice As String, delivered As Boolean, completed As Boolean, state As String, count As Long, total As Long
-    Dim stepId As String
+    Dim stepId As String, controlMissing As Boolean
     On Error GoTo Failed
     If mExecuting Then Exit Sub
     mExecuting = True: UpdateState
@@ -159,11 +159,11 @@ Private Sub DispatchSteps(ByVal allSteps As Boolean)
         ElseIf controlId = "ADMIN_DEMO_SEED" Then
             delivered = Application.Run("'invSys.Admin.xlam'!modAdminSeedReplay.ApplyBuiltIn", mToken, stepId, inputs)
         ElseIf Left$(controlId, 9) = "SHIPPING_" Then
-            delivered = modShippingExecution.Dispatch(mContext, controlId, inputs, mShippingWorkbook, notice)
+            delivered = modShippingExecution.Dispatch(mContext, controlId, inputs, mShippingWorkbook, notice, controlMissing)
         Else
             delivered = modReceivingExecution.Dispatch(mContext, controlId, inputs, mCapturedWorkbook, mWorkbook, notice)
         End If
-        completed = modExecutionRun.FinishStep(mContext, mToken, delivered, notice)
+        completed = modExecutionRun.FinishStep(mContext, mToken, delivered, notice, controlMissing)
         mStatus.Caption = notice
         state = modExecutionRun.State(mContext, mToken, count, total)
         If Not completed Or state <> "Running" Or Not allSteps Then Exit Do

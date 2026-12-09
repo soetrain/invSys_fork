@@ -3,9 +3,11 @@ Option Explicit
 Option Private Module
 
 Public Function Dispatch(ByVal context As String, ByVal controlId As String, ByVal inputs As String, _
-                         ByRef captured As Workbook, ByRef notice As String) As Boolean
+                         ByRef captured As Workbook, ByRef notice As String, ByRef controlMissing As Boolean) As Boolean
     Dim instance As Object, form As frmShipmentsTally, book As Workbook, field As Object
+    Dim button As MSForms.Control
     On Error GoTo Failed
+    controlMissing = False
     notice = "Shipping step could not be completed in the captured Training workbook."
     If context = "" Or context <> modActivity.CaptureContext() Then Exit Function
     If controlId = "SHIPPING_OPEN" Then modTS_Shipments.BtnOpenShipmentsForm
@@ -24,7 +26,16 @@ Public Function Dispatch(ByVal context As String, ByVal controlId As String, ByV
     If Not book Is captured Then Exit Function
     Select Case controlId
         Case "SHIPPING_OPEN"
-        Case "SHIPPING_CLOSE": form.Controls("btnClose").Value = True
+        Case "SHIPPING_CLOSE"
+            For Each button In form.Controls
+                If button.Name = "btnClose" Then
+                    If Not TypeOf button Is MSForms.CommandButton Then Exit Function
+                    form.Controls("btnClose").Value = True
+                    notice = "": Dispatch = True: Exit Function
+                End If
+            Next button
+            ' Only a successful search of the bound form establishes absence.
+            controlMissing = True: Exit Function
         Case "SHIPPING_FIELD_REF": Set field = form.Controls("txtRef")
         Case "SHIPPING_FIELD_CARRIER": Set field = form.Controls("txtCarrier")
         Case "SHIPPING_FIELD_QTY": Set field = form.Controls("txtQty")
