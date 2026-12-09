@@ -58,6 +58,14 @@ Public Function Create(ByVal header As Object, ByVal text As Object, ByVal draft
         If modEvaluationMatches.Permitted(visible, CStr(record("ControlId"))) Then observations.Add record Else hidden = hidden + 1
     Next record
     model.Add "Steps", steps: model.Add "Observations", observations
+    If recordedSource And header.Exists("Route") Then
+        Dim permittedRoute As New Collection, point As Object
+        For Each point In header("Route")
+            If modEvaluationMatches.Permitted(visible, CStr(point("ControlId"))) Then permittedRoute.Add point
+        Next point
+        model("SchemaVersion") = 4&
+        model.Add "Route", permittedRoute
+    End If
     Set source = CreateObject("Scripting.Dictionary")
     If recordedSource Then
         For Each field In Array("ActionPathId", "SequenceId", "RecordId", "ContentSha256", "Lifecycle", "ReasonCode", "ActionCount", "CatalogVersion", "PackageSetVersion", "BuildIdentity")
@@ -81,7 +89,8 @@ Public Function Validate(ByVal target As WarehouseTarget, ByVal model As Object)
     expectedFields = FIELDS
     If model.Exists("SchemaVersion") Then
         If modEvaluationModel.IsInteger(model("SchemaVersion")) Then
-            If CLng(model("SchemaVersion")) = 3 Then expectedFields = expectedFields & "|Subject"
+            If CLng(model("SchemaVersion")) >= 3 Then expectedFields = expectedFields & "|Subject"
+            If CLng(model("SchemaVersion")) = 4 Then expectedFields = expectedFields & "|Route"
         End If
     End If
     If imported Then
@@ -93,7 +102,7 @@ Public Function Validate(ByVal target As WarehouseTarget, ByVal model As Object)
         Select Case CStr(field)
             Case "SchemaVersion", "Version", "CatalogVersion", "PolicyVersion"
                 If Not modEvaluationModel.IsInteger(model(field)) Then Exit Function
-            Case "Tags", "Steps", "Observations"
+            Case "Tags", "Steps", "Observations", "Route"
                 If TypeName(model(field)) <> "Collection" Then Exit Function
             Case "SourceRun", "ExpectedConclusion", "TransferOrigin"
                 If TypeName(model(field)) <> "Dictionary" Then Exit Function
@@ -105,11 +114,11 @@ Public Function Validate(ByVal target As WarehouseTarget, ByVal model As Object)
     If model("WarehouseId") <> target.WarehouseId Then Exit Function
     Set observationTarget = target
     If imported Then
-        If (model("SchemaVersion") <> 2 And model("SchemaVersion") <> 3) Or Not modGuideOrigin.Valid(model) Then Exit Function
+        If (model("SchemaVersion") <> 2 And model("SchemaVersion") <> 3 And model("SchemaVersion") <> 4) Or Not modGuideOrigin.Valid(model) Then Exit Function
         Set observationTarget = New WarehouseTarget
         observationTarget.WarehouseId = CStr(model("OriginWarehouseId"))
     Else
-        If (model("SchemaVersion") <> 1 And model("SchemaVersion") <> 3) Or model("OriginWarehouseId") <> target.WarehouseId Then Exit Function
+        If (model("SchemaVersion") <> 1 And model("SchemaVersion") <> 3 And model("SchemaVersion") <> 4) Or model("OriginWarehouseId") <> target.WarehouseId Then Exit Function
     End If
     If model("Steps").Count > 256 Or model("Observations").Count > 512 Then Exit Function
     If model("Version") < 1 Or model("PolicyVersion") < 0 Then Exit Function
@@ -118,7 +127,7 @@ Public Function Validate(ByVal target As WarehouseTarget, ByVal model As Object)
         If Trim$(CStr(model(field))) = "" Then Exit Function
     Next field
     If model("Name") <> Trim$(CStr(model("Name"))) Or Not modTrainingWire.ValidUtcTimestamp(CStr(model("CreatedAtUTC"))) Then Exit Function
-    If model("SchemaVersion") = 3 Then
+    If model("SchemaVersion") >= 3 Then
         If model("Subject") <> Trim$(CStr(model("Subject"))) Then Exit Function
         If model("Subject") = "" And (Not imported Or model("Version") <> 1) Then Exit Function
     End If
@@ -159,6 +168,9 @@ Public Function Validate(ByVal target As WarehouseTarget, ByVal model As Object)
             actions.Add id, record
         End If
     Next record
+    If model.Exists("Route") Then
+        If Not modManualFieldVisit.ValidRoute(model("Route"), model("Observations")) Then Exit Function
+    End If
     If model("Steps").Count < 1 Then Exit Function
     Set stepIds = CreateObject("Scripting.Dictionary")
     For Each step In model("Steps")

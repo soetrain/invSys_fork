@@ -5,6 +5,8 @@ Option Private Module
 ' Registered execution inputs. Dispatch stays with the workflow owner.
 Public Function Supported(ByVal controlId As String) As Boolean
     Select Case controlId
+        Case "SHIPPING_OPEN", "SHIPPING_CLOSE", "SHIPPING_FIELD_REF", "SHIPPING_FIELD_QTY", "SHIPPING_FIELD_CARRIER"
+            Supported = True
         Case "RECEIVING_OPEN", "RECEIVING_REFRESH", "RECEIVING_CLEAR", "RECEIVING_SELECT_ITEM", "RECEIVING_ADD_SELECTED", "RECEIVING_CONFIRM_WRITES", "ADMIN_DEMO_SEED", "PRODUCTION_RUN_COMPLETE"
             Supported = True
     End Select

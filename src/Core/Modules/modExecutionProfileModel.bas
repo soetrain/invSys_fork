@@ -76,7 +76,10 @@ Public Function Validate(ByVal target As WarehouseTarget, ByVal model As Object)
     Set guide = modGuideStore.ReadChain(target, CStr(reference("ActionPathId")), CLng(reference("Version")))
     If guide Is Nothing Then Exit Function
     If reference("RecordId") <> guide("RecordId") Or reference("ContentSha256") <> guide("ContentSha256") Then Exit Function
-    If model("ExpectedConclusion")("TerminalKind") = "None" Then Exit Function
+    If model("ExpectedConclusion")("TerminalKind") = "None" Then
+        Dim unavailable As String
+        If Not modAutomaticGuideProof.Eligible(guide, unavailable) Then Exit Function
+    End If
     If modTrainingJson.EncodeObject(model("ExpectedConclusion")) <> modTrainingJson.EncodeObject(guide("ExpectedConclusion")) Then Exit Function
     If model("Steps").Count = 0 Or model("Steps").Count > 256 Or model("Steps").Count <> guide("Steps").Count Then Exit Function
     For Each step In model("Steps")

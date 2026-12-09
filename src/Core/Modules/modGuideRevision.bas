@@ -16,7 +16,7 @@ Public Function Create(ByVal previous As Object, ByVal text As Object, ByVal dra
     model("CatalogVersion") = modActivityCatalog.CATALOG_VERSION: model("PolicyVersion") = policyVersion
     model("PackageSetVersion") = CStr(ThisWorkbook.CustomDocumentProperties("invSysPackageSetVersion").Value)
     model("BuildIdentity") = CStr(ThisWorkbook.CustomDocumentProperties("invSysBuildIdentity").Value)
-    model("SchemaVersion") = 3&
+    If Not model.Exists("Route") Then model("SchemaVersion") = 3&
     If model.Exists("Subject") Then
         model("Subject") = Trim$(CStr(text("Subject")))
     Else

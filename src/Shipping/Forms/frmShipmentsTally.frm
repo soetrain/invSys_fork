@@ -93,6 +93,7 @@ Private mAutoSyncArmed As Boolean
 Private mLastShippablesLoadReport As String
 Private mUseInjectedReservationTotalsForTest As Boolean
 Private mActionTimer As New cShippingActionTimer
+Private mFieldVisits As Collection
 Private mSelectedBoxBuilderPackageSystemKey As String
 Private mSelectedBoxMakerPackageSystemKey As String
 Private mBoxBuilderInventoryRows As Variant
@@ -106,7 +107,14 @@ Private Const POLL_INTERVAL_SECONDS As Long = 45
 Private Sub UserForm_Initialize()
     mActivityContext = modActivity.CaptureContext()
     BuildLayout
+    Set mFieldVisits = modShippingFieldBindings.Bind(Me, mActivityContext)
 End Sub
+
+Public Function CanObserveField(ByVal control As MSForms.Control) As Boolean
+    If mLoading Or Not Me.Visible Then Exit Function
+    If Not Me.ActiveControl Is control Then Exit Function
+    CanObserveField = HasCurrentContext()
+End Function
 
 Private Sub UserForm_Activate()
     modTS_Shipments.RegisterShipmentsFormAutoSync Me
@@ -129,6 +137,7 @@ Private Sub UserForm_Layout()
 End Sub
 
 Private Sub UserForm_Terminate()
+    Set mFieldVisits = Nothing
     CancelAutoSync
     modTS_Shipments.UnregisterShipmentsFormAutoSync Me
     Set mAnchors = Nothing
@@ -226,6 +235,10 @@ End Sub
 Private Function TimingSummary() As String
     TimingSummary = mActionTimer.Summary()
 End Function
+
+Public Property Get BoundShippingWorkbook() As Workbook
+    If HasCurrentContext() Then Set BoundShippingWorkbook = mOperatorWorkbook
+End Property
 
 Public Function HasCurrentContext() As Boolean
     HasCurrentContext = modShippingFormContext.IsCurrent(mOperatorWorkbook, mActivityContext)
@@ -501,11 +514,11 @@ Private Sub BuildLayout()
     Set mTxtCarrier = AddComboBox("txtCarrier", 108, 238, 148, 22)
     Set mTxtDescription = AddTextBox("txtDescription", 12, 240, 1, 1)
     mTxtDescription.Visible = False
-    LockTextBox mTxtBox
-    LockTextBox mTxtVersion
-    LockTextBox mTxtUom
-    LockTextBox mTxtLocation
-    LockTextBox mTxtSystemKey
+    modShippingFormValues.LockTextBox mTxtBox
+    modShippingFormValues.LockTextBox mTxtVersion
+    modShippingFormValues.LockTextBox mTxtUom
+    modShippingFormValues.LockTextBox mTxtLocation
+    modShippingFormValues.LockTextBox mTxtSystemKey
     Set mBtnAdd = AddButton("btnAdd", "Add", 668, 210, 44, 26)
     Set mBtnUpdate = AddButton("btnUpdate", "Update Row", 718, 210, 62, 26)
     Set mBtnRemove = AddButton("btnRemove", "Remove", 786, 210, 58, 26)
@@ -2312,6 +2325,7 @@ End Function
 Private Sub mBtnClose_Click()
     Dim activityId As String, notice As String
     If mActivityContext <> "" And mActivityContext = modActivity.CaptureContext() Then activityId = modActivity.BeginAction("SHIPPING_CLOSE", mActivityContext, notice)
+    modActionRecording.ControlPoint activityId, mBtnClose.Name, TypeName(mBtnClose), mBtnClose.Caption, Me.Caption & " / " & CStr(mBtnClose.Tag), mBtnClose.TabIndex
     Me.Hide
     If activityId <> "" Then modActivity.FinishAction activityId, "CLOSED", notice
     If notice <> "" Then Application.StatusBar = notice
@@ -2772,15 +2786,15 @@ Private Sub AddShippableHeaders(ByVal leftPos As Single, ByVal topPos As Single)
 End Sub
 
 Private Sub AddShipmentLineHeaders(ByVal leftPos As Single, ByVal topPos As Single)
-    AddHeaderLabel UniqueHeaderName("hdrRef", topPos), "Ref", leftPos, topPos, 76
-    AddHeaderLabel UniqueHeaderName("hdrLineBox", topPos), "Box", leftPos + 82, topPos, 144
-    AddHeaderLabel UniqueHeaderName("hdrLineQty", topPos), "Qty", leftPos + 236, topPos, 50
-    AddHeaderLabel UniqueHeaderName("hdrLineUom", topPos), "UOM", leftPos + 292, topPos, 40
-    AddHeaderLabel UniqueHeaderName("hdrLineArea", topPos), "Area", leftPos + 340, topPos, 68
-    AddHeaderLabel UniqueHeaderName("hdrLineLocked", topPos), "Locked", leftPos + 414, topPos, 48
-    AddHeaderLabel UniqueHeaderName("hdrLineSystemKey", topPos), "System Key", leftPos + 468, topPos, 84
-    AddHeaderLabel UniqueHeaderName("hdrLineDesc", topPos), "Alternative", leftPos + 520, topPos, 68
-    AddHeaderLabel UniqueHeaderName("hdrLineCarrier", topPos), "Carrier", leftPos + 584, topPos, 84
+    AddHeaderLabel modShippingFormValues.UniqueHeaderName("hdrRef", topPos), "Ref", leftPos, topPos, 76
+    AddHeaderLabel modShippingFormValues.UniqueHeaderName("hdrLineBox", topPos), "Box", leftPos + 82, topPos, 144
+    AddHeaderLabel modShippingFormValues.UniqueHeaderName("hdrLineQty", topPos), "Qty", leftPos + 236, topPos, 50
+    AddHeaderLabel modShippingFormValues.UniqueHeaderName("hdrLineUom", topPos), "UOM", leftPos + 292, topPos, 40
+    AddHeaderLabel modShippingFormValues.UniqueHeaderName("hdrLineArea", topPos), "Area", leftPos + 340, topPos, 68
+    AddHeaderLabel modShippingFormValues.UniqueHeaderName("hdrLineLocked", topPos), "Locked", leftPos + 414, topPos, 48
+    AddHeaderLabel modShippingFormValues.UniqueHeaderName("hdrLineSystemKey", topPos), "System Key", leftPos + 468, topPos, 84
+    AddHeaderLabel modShippingFormValues.UniqueHeaderName("hdrLineDesc", topPos), "Alternative", leftPos + 520, topPos, 68
+    AddHeaderLabel modShippingFormValues.UniqueHeaderName("hdrLineCarrier", topPos), "Carrier", leftPos + 584, topPos, 84
 End Sub
 
 Private Function AddLabel(ByVal name As String, _
@@ -2887,16 +2901,6 @@ Private Function AddCheckBox(ByVal name As String, _
         .Height = heightVal
     End With
 End Function
-
-Private Function UniqueHeaderName(ByVal prefixText As String, ByVal topPos As Single) As String
-    UniqueHeaderName = prefixText & CStr(CLng(topPos))
-End Function
-
-Private Sub LockTextBox(ByVal txt As MSForms.TextBox)
-    If txt Is Nothing Then Exit Sub
-    txt.Locked = True
-    txt.BackColor = &H8000000F
-End Sub
 
 Private Sub ShowStatus(ByVal message As String)
     If mTxtStatus Is Nothing Then Exit Sub

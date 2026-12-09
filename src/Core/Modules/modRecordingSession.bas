@@ -17,28 +17,31 @@ Private mPreviousHash As String
 Private mReport As String
 Private mExpectation As Object
 Private mFrozen As Boolean
+Private mManual As Boolean
 Private mFrozenAt As String
 Private mTitle As String
 Private mPurpose As String
 Private mCloseAttempt As Object
+Private mNotes As Object
 
 Public Function ExecuteCommand(ByVal context As String, ByVal command As String, ByRef report As String, Optional ByVal title As String = "", Optional ByVal purpose As String = "") As Boolean
     On Error GoTo Failed
     report = "Recording unavailable: the session or warehouse changed. Reopen Viewer."
     If context = "" Or context <> modActivity.CaptureContext() Or mBusy Then Exit Function
+    If command = "ViewerStop" Or command = "ViewerCancel" Or command = "Freeze" Then modManualFieldVisit.Commit
     If command = "ViewerStop" Or command = "ViewerCancel" Then
         If Not mActive Or mContext <> context Then report = "No recording is active.": Exit Function
-        If mHeader("SchemaVersion") = 3 Then
+        If mManual Then
             command = "Freeze"
         Else
             command = IIf(command = "ViewerStop", "Stop", "Cancel")
         End If
     End If
     Select Case command
-        Case "Start", "StartManual": ExecuteCommand = Start(context, report, command = "StartManual")
+        Case "Start", "StartManual", "StartAutomaticRoute": ExecuteCommand = Start(context, report, command = "StartManual", command = "StartAutomaticRoute")
         Case "Freeze", "Resume", "Save", "Discard", "EditReview"
             If Not mActive Or mContext <> context Then report = "This recording is no longer active.": Exit Function
-            If mHeader("SchemaVersion") <> 3 Then Exit Function
+            If Not mManual Then Exit Function
             If command = "Freeze" Then
                 If Not mFrozen Then mFrozenAt = modTrainingWire.UtcTimestamp()
                 mFrozen = True
@@ -73,7 +76,7 @@ Public Function ExecuteCommand(ByVal context As String, ByVal command As String,
             End If
         Case "Stop", "Cancel"
             If Not mActive Or mContext <> context Then report = "No recording is active.": Exit Function
-            If mHeader("SchemaVersion") = 3 Then report = "Review this recording to save or discard it.": Exit Function
+            If mManual Then report = "Review this recording to save or discard it.": Exit Function
             If command = "Cancel" Then
                 ExecuteCommand = CloseRun("Cancelled", "")
             ElseIf mPending.Count > 0 Then
@@ -91,7 +94,7 @@ Failed:
     report = "Recording unavailable: the command could not be completed."
 End Function
 
-Private Function Start(ByVal context As String, ByRef report As String, ByVal manual As Boolean) As Boolean
+Private Function Start(ByVal context As String, ByRef report As String, ByVal manual As Boolean, ByVal automaticRoute As Boolean) As Boolean
     Dim target As WarehouseTarget, captureEnabled As Boolean, version As Long, tags As New Collection
     If mActive And mContext = context Then report = "A recording is already active.": Exit Function
     If mActive Then Interrupt "SESSION_CHANGED"
@@ -104,7 +107,8 @@ Private Function Start(ByVal context As String, ByRef report As String, ByVal ma
     mTarget.RuntimeRoot = target.RuntimeRoot: mTarget.HubRoot = target.HubRoot
     mTarget.ConfigPath = target.ConfigPath: mTarget.SourceType = target.SourceType
     Set mHeader = CreateObject("Scripting.Dictionary")
-    mHeader.Add "SchemaVersion", CLng(IIf(manual, 3, 2)): mHeader.Add "RecordKind", "Recording"
+    mManual = manual
+    mHeader.Add "SchemaVersion", CLng(IIf(manual Or automaticRoute, 4, 2)): mHeader.Add "RecordKind", "Recording"
     mHeader.Add "ActionPathId", modTrainingWire.NewId(): mHeader.Add "SequenceId", modTrainingWire.NewId()
     mHeader.Add "WarehouseId", mTarget.WarehouseId: mHeader.Add "OriginWarehouseId", mTarget.WarehouseId
     mHeader.Add "CreatedByUserId", modAuth.GetCurrentUserId()
@@ -116,6 +120,8 @@ Private Function Start(ByVal context As String, ByRef report As String, ByVal ma
     mFrozen = False: mTitle = "": mPurpose = "": Set mCloseAttempt = Nothing
     mContext = context: mCount = 0: mVersion = 0: mPreviousId = "": mPreviousHash = ""
     Set mObservations = New Collection
+    Set mNotes = CreateObject("Scripting.Dictionary")
+    modManualFieldVisit.Reset
     Set mExpectation = modExpectationModel.NoneDefinition()
     modExpectationDraft.DiscardRecording
     Set mSeen = CreateObject("Scripting.Dictionary"): Set mPending = CreateObject("Scripting.Dictionary")
@@ -191,6 +197,46 @@ Public Sub Prepare(ByVal action As Object, ByVal captureEnabled As Boolean, ByVa
     mCount = mCount + 1
     action("SequenceId") = mHeader("SequenceId"): action("Ordinal") = mCount
 End Sub
+
+Public Function NoteTarget(ByVal context As String, ByRef activityId As String, ByRef caption As String, ByRef instruction As String) As Boolean
+    Dim index As Long, record As Object, enabled As Boolean, version As Long, notice As String
+    activityId = "": caption = "": instruction = ""
+    If Not ActiveFor(context) Or mBusy Or Not mManual Then Exit Function
+    If context <> modActivity.CaptureContext() Or mHeader("SchemaVersion") <> 4 Then Exit Function
+    If Not ReadPolicySnapshot(mTarget, enabled, version, notice) Then Exit Function
+    If Not enabled Or version <> mHeader("PolicyVersion") Or context <> modActivity.CaptureContext() Then Exit Function
+    For index = mObservations.Count To 1 Step -1
+        Set record = mObservations(index)
+        If record("OutcomeCode") = "REQUESTED" Then
+            activityId = record("ActivityId"): caption = record("Caption")
+            If mNotes.Exists(activityId) Then instruction = mNotes(activityId)
+            NoteTarget = True
+            Exit Function
+        End If
+    Next index
+End Function
+
+Public Function AttachNote(ByVal context As String, ByVal activityId As String, ByVal instruction As String) As Boolean
+    Dim latest As String, caption As String, previous As String
+    If Not NoteTarget(context, latest, caption, previous) Then Exit Function
+    If latest <> activityId Or Len(instruction) > 500 Then Exit Function
+    instruction = Trim$(instruction)
+    If instruction <> "" Then
+        If Not modRecordingModel.ValidDescription("Note", instruction) Then Exit Function
+        mNotes(activityId) = instruction
+    ElseIf mNotes.Exists(activityId) Then
+        mNotes.Remove activityId
+    End If
+    AttachNote = True
+End Function
+
+Public Function CapturingRoute() As Boolean
+    If mActive And Not mFrozen Then CapturingRoute = (mHeader("SchemaVersion") = 4)
+End Function
+
+Public Function ManualFor(ByVal context As String) As Boolean
+    If ActiveFor(context) Then ManualFor = (mHeader("SchemaVersion") = 4)
+End Function
 
 Public Function ActiveFor(ByVal context As String) As Boolean
     ActiveFor = (mActive And Not mFrozen And mContext = context)
@@ -325,6 +371,10 @@ Private Function AppendEntry(ByVal kind As String, ByVal life As String, ByVal r
         model.Add "ExpectedConclusion", mExpectation
     Else
         model.Add "ExpectedConclusion", modExpectationModel.NoneDefinition()
+    End If
+    If kind = "Close" And life = "Stopped" And mHeader("SchemaVersion") = 4 Then
+        model.Add "ActionNotes", modActionNotes.Rows(mNotes)
+        model.Add "Route", modManualFieldVisit.Route(mObservations)
     End If
     If kind = "Close" And mFrozen Then
         If mCloseAttempt Is Nothing Then

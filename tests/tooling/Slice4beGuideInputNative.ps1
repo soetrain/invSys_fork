@@ -32,10 +32,10 @@ function Get-OwnedGuideInputWindow([string]$caption='Action Path guide') {
     return $window
 }
 
-function Move-GuideFocusByTabNative {
-    $window=Get-OwnedGuideInputWindow
+function Move-GuideFocusByTabNative([string]$form='frmActionPathGuide',[string]$caption='Action Path guide',[ValidateSet('{TAB}','{ENTER}')][string]$key='{TAB}') {
+    $window=Get-OwnedGuideInputWindow $caption
     if(-not ('WorksheetInput' -as [type])){. (Join-Path $PSScriptRoot 'Slice4beWorksheetInput.ps1')}
-    $before=[string](Run 'invSys.Operations.xlam' 'modInventoryViewer.GuideDraftControlForTest' @('frmActionPathGuide','','Active',''))
+    $before=[string](Run 'invSys.Operations.xlam' 'modInventoryViewer.GuideDraftControlForTest' @($form,'','Active',''))
     $activation=$null
     try {
         if([InvSysSettingsCapture]::GetAncestor([InvSysSettingsCapture]::GetForegroundWindow(),2) -ne $window){
@@ -47,13 +47,13 @@ function Move-GuideFocusByTabNative {
             throw 'Owned guide form is not foreground for Tab; not behavioral RED.'
         }
         $activation=New-Object -ComObject WScript.Shell
-        $activation.SendKeys('{TAB}')
+        $activation.SendKeys($key)
         for($attempt=0;$attempt -lt 20;$attempt++){
             Start-Sleep -Milliseconds 50
-            $after=[string](Run 'invSys.Operations.xlam' 'modInventoryViewer.GuideDraftControlForTest' @('frmActionPathGuide','','Active',''))
+            $after=[string](Run 'invSys.Operations.xlam' 'modInventoryViewer.GuideDraftControlForTest' @($form,'','Active',''))
             if($after -cne $before){return $after}
         }
-        throw ("Native Tab did not move guide focus from $before; not behavioral RED.")
+        throw ("Native $key did not move focus from $before; not behavioral RED.")
     } finally {
         if($null -ne $activation){[void][Runtime.InteropServices.Marshal]::ReleaseComObject($activation)}
     }

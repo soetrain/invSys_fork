@@ -81,7 +81,7 @@ Public Function OpenDraft(ByVal context As String, ByVal pathId As String, ByRef
             Set step = CreateObject("Scripting.Dictionary")
             step.Add "StepId", modTrainingWire.NewId(): step.Add "ActivityId", CStr(record("ActivityId"))
             step.Add "ControlId", CStr(record("ControlId")): step.Add "Caption", CStr(record("Caption"))
-            step.Add "Instruction", "": mSteps.Add step
+            step.Add "Instruction", modActionNotes.Instruction(header, CStr(record("ActivityId"))): mSteps.Add step
         End If
     Next record
     ProjectDraft records, visible, rows, source, evidence

@@ -15,6 +15,8 @@ Private mStatus As MSForms.Label
 Private mContext As String
 Private mRendering As Boolean
 Private mReview As frmRecordingReview
+Private mNote As frmRecordingNote
+Private WithEvents mNoteButton As MSForms.CommandButton
 Private WithEvents mExpectationButton As MSForms.CommandButton
 
 Public Sub Initialize(ByVal form As Object)
@@ -32,11 +34,13 @@ Public Sub Initialize(ByVal form As Object)
     mStatus.WordWrap = True
     Set mExpectationButton = form.Controls.Add("Forms.CommandButton.1", "btnRecordingExpectation", True)
     mExpectationButton.Caption = "Expected conclusion"
+    Set mNoteButton = form.Controls.Add("Forms.CommandButton.1", "btnOpenActionNote", True)
+    mNoteButton.Caption = "Action note"
 End Sub
 
 Public Sub BindContext(ByVal context As String)
     If mContext <> "" And mContext <> context Then
-        CloseEditor
+        CloseEditor: CloseNote
         If Not mReview Is Nothing Then Unload mReview
         Set mReview = Nothing
         modActionRecording.ContextClosed mContext
@@ -48,10 +52,13 @@ End Sub
 Public Sub Execute(ByVal command As String)
     Dim report As String, succeeded As Boolean
     Select Case command
-        Case "Start": succeeded = modActionRecording.Control(mContext, "StartManual", report)
+        Case "Start"
+            succeeded = modActionRecording.Control(mContext, "StartManual", report)
+            If succeeded Then Set mNote = New frmRecordingNote: mNote.OpenFor mContext
         Case "Stop", "Cancel"
             succeeded = modActionRecording.Control(mContext, "Viewer" & command, report)
             If succeeded And Left$(report, 17) = "Review recording:" Then
+                If Not mNote Is Nothing Then mNote.Hide
                 If mReview Is Nothing Then Set mReview = New frmRecordingReview
                 mReview.OpenFor Me, mContext, command = "Cancel"
             End If
@@ -71,6 +78,8 @@ Public Sub Render()
     mButtons("Stop").Enabled = active Or Left$(mStatus.Caption, 17) = "Review recording:"
     mButtons("Cancel").Enabled = active
     mExpectationButton.Enabled = active
+    mNoteButton.Enabled = active And Not mNote Is Nothing
+    If canStart Then CloseNote
     If Not active Then CloseEditor
 Done:
     mRendering = False
@@ -87,7 +96,9 @@ Public Sub Arrange(ByVal visible As Boolean, ByVal width As Single)
     mStatus.Visible = visible
     mExpectationButton.Visible = visible
     mExpectationButton.Move 392, 184, 136, 26
-    mStatus.Move 536, 184, width - 524, 40
+    mNoteButton.Visible = visible
+    mNoteButton.Move 536, 184, 90, 26
+    mStatus.Move 634, 184, width - 622, 40
 End Sub
 
 Public Sub Disconnect()
@@ -100,7 +111,21 @@ Public Sub Disconnect()
     For Each binding In mBindings: binding.Disconnect: Next binding
     Set mBindings = Nothing: Set mButtons = Nothing: Set mStatus = Nothing
     mContext = ""
-    Set mExpectationButton = Nothing
+    CloseNote
+    Set mExpectationButton = Nothing: Set mNoteButton = Nothing
+End Sub
+
+Private Sub CloseNote()
+    If Not mNote Is Nothing Then Unload mNote
+    Set mNote = Nothing
+End Sub
+
+Private Sub mNoteButton_Click()
+    If Not mNote Is Nothing Then mNote.OpenFor mContext
+End Sub
+
+Public Sub ResumeNote()
+    If Not mNote Is Nothing Then mNote.OpenFor mContext
 End Sub
 
 Private Sub mExpectationButton_Click()

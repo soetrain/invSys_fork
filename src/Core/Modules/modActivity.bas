@@ -45,6 +45,7 @@ Public Function BeginAction(ByVal controlId As String, ByVal capturedContext As 
     If current = "" Then modRecordingSession.Interrupt "SESSION_CHANGED": Exit Function
     notice = "Tracking unavailable: the form context changed. Reopen the form."
     If capturedContext = "" Or current <> capturedContext Then modRecordingSession.InterruptContext capturedContext, "VIEWER_CLOSED": Exit Function
+    modManualFieldVisit.Commit
     Set definition = modActivityCatalog.Control(controlId)
     If definition Is Nothing Then notice = "Tracking unavailable: the control is unregistered.": Exit Function
     mBusy = True

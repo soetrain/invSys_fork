@@ -19,9 +19,14 @@ Public Function Validate(ByVal target As WarehouseTarget, ByVal model As Object)
     On Error GoTo Invalid
     fields = "|SchemaVersion|RecordKind|RecordType|RecordId|ActionPathId|SequenceId|Version|PreviousRecordId|PreviousSha256|Lifecycle|ReasonCode|ActionCount|CreatedByUserId|CreatedAtUTC|WarehouseId|OriginWarehouseId|PolicyVersion|CatalogVersion|PackageSetVersion|BuildIdentity|Name|Tags|Instructions|Method|Observations|"
     numbers = "|SchemaVersion|Version|ActionCount|PolicyVersion|CatalogVersion|"
-    If model("SchemaVersion") = 2 Or model("SchemaVersion") = 3 Then
+    If model("SchemaVersion") >= 2 And model("SchemaVersion") <= 4 Then
         fields = fields & "ExpectedConclusion|"
-        If model.Count <> 26 Then Exit Function
+        If model("SchemaVersion") = 4 And model("Lifecycle") = "Stopped" Then
+            fields = fields & "ActionNotes|Route|"
+            If model.Count <> 28 Then Exit Function
+        ElseIf model.Count <> 26 Then
+            Exit Function
+        End If
     ElseIf model.Count <> 25 Then
         Exit Function
     End If
@@ -30,7 +35,7 @@ Public Function Validate(ByVal target As WarehouseTarget, ByVal model As Object)
         If field = "ExpectedConclusion" Then
             If Not IsObject(model(field)) Then Exit Function
             If Not modExpectationModel.Validate(model(field), CLng(model("CatalogVersion"))) Then Exit Function
-        ElseIf field = "Tags" Or field = "Observations" Then
+        ElseIf field = "Tags" Or field = "Observations" Or field = "ActionNotes" Or field = "Route" Then
             If TypeName(model(field)) <> "Collection" Then Exit Function
         ElseIf InStr(1, numbers, "|" & CStr(field) & "|", vbBinaryCompare) > 0 Then
             If VarType(model(field)) <> vbLong And VarType(model(field)) <> vbInteger Then Exit Function
@@ -38,7 +43,7 @@ Public Function Validate(ByVal target As WarehouseTarget, ByVal model As Object)
             If VarType(model(field)) <> vbString Then Exit Function
         End If
     Next field
-    If model("SchemaVersion") <> 1 And model("SchemaVersion") <> 2 And model("SchemaVersion") <> 3 Then Exit Function
+    If model("SchemaVersion") < 1 Or model("SchemaVersion") > 4 Then Exit Function
     If model("RecordKind") <> "Recording" Then Exit Function
     If model("WarehouseId") <> target.WarehouseId Or model("OriginWarehouseId") <> target.WarehouseId Then Exit Function
     For Each field In Array("RecordId", "ActionPathId", "SequenceId")
@@ -51,7 +56,7 @@ Public Function Validate(ByVal target As WarehouseTarget, ByVal model As Object)
     If model("CreatedByUserId") = "" Or Not modTrainingWire.ValidUtcTimestamp(CStr(model("CreatedAtUTC"))) Then Exit Function
     If model("PackageSetVersion") = "" Or model("BuildIdentity") = "" Then Exit Function
     If model("Method") <> "Diagnostic" Or model("Tags").Count <> 0 Then Exit Function
-    If model("SchemaVersion") = 3 And model("Lifecycle") = "Stopped" Then
+    If model("SchemaVersion") >= 3 And model("Lifecycle") = "Stopped" Then
         If Not ValidDescription(CStr(model("Name")), CStr(model("Instructions"))) Then Exit Function
     ElseIf model("Name") <> "Recorded sequence" Or model("Instructions") <> "" Then
         Exit Function
@@ -94,6 +99,10 @@ Public Function Validate(ByVal target As WarehouseTarget, ByVal model As Object)
         If seen.Exists(record("RecordId")) Then Exit Function
         seen.Add record("RecordId"), True
     Next record
+    If model.Exists("ActionNotes") Then
+        If Not modActionNotes.Valid(model("ActionNotes"), model("Observations")) Then Exit Function
+        If Not modManualFieldVisit.ValidRoute(model("Route"), model("Observations")) Then Exit Function
+    End If
     Validate = True
 Invalid:
 End Function

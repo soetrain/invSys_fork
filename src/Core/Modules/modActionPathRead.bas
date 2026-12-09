@@ -23,7 +23,7 @@ Public Function ListPaths(ByVal context As String, ByVal search As String, ByRef
         If Not start Is Nothing Then key = CStr(start("CreatedAtUTC"))
         If Not latest Is Nothing Then
             If latest("Lifecycle") = "Cancelled" Then GoTo NextPath
-            If latest("SchemaVersion") = 3 And latest("Lifecycle") <> "Stopped" Then GoTo NextPath
+            If latest("SchemaVersion") >= 3 And latest("Lifecycle") <> "Stopped" Then GoTo NextPath
             Set roles = CreateObject("Scripting.Dictionary")
             For Each observation In latest("Observations")
                 If CanShow(observation, visible) Then

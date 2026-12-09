@@ -514,6 +514,22 @@ function Add-RibbonCallbacksModule {
     [void]$lines.Add('    MsgBox "Ribbon action failed: " & Err.Description, vbExclamation')
     [void]$lines.Add("End Sub")
     [void]$lines.Add("")
+    if ($RibbonConfig.CallbackName -eq 'RibbonOnActionOperations') {
+        # Use the same declaration as the RibbonX. A moved or renamed entry changes the proof.
+        [void]$lines.Add("Public Sub CaptureShippingRibbonPoint(ByVal activityId As String)")
+        foreach ($group in $RibbonConfig.Groups) {
+            if (-not $group.ContainsKey("Buttons")) { continue }
+            $position = 0
+            foreach ($button in @($group.Buttons)) {
+                $position++
+                if ($null -ne $button -and $button.ContainsKey('Macro') -and $button.Macro -ceq 'modTS_Shipments.BtnOpenShipmentsForm') {
+                    $location = ($RibbonConfig.Label + ' / ' + $group.Label).Replace('"','""')
+                    [void]$lines.Add(('    modActionRecording.ControlPoint activityId, "{0}", "RibbonButton", "{1}", "{2}", {3}' -f $button.Id.Replace('"','""'),$button.Label.Replace('"','""'),$location,$position))
+                }
+            }
+        }
+        [void]$lines.Add("End Sub")
+    }
     [void]$lines.Add("Public Sub RibbonRuntimeStatusGetLabel(control As IRibbonControl, ByRef returnedVal)")
     [void]$lines.Add("    returnedVal = modRibbonRuntimeStatus.GetStatusLabel(control.ID)")
     [void]$lines.Add("End Sub")

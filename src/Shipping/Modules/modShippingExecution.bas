@@ -1,0 +1,56 @@
+Attribute VB_Name = "modShippingExecution"
+Option Explicit
+Option Private Module
+
+Public Function Dispatch(ByVal context As String, ByVal controlId As String, ByVal interaction As String, _
+                         ByRef captured As Workbook, ByRef notice As String) As Boolean
+    Dim instance As Object, form As frmShipmentsTally, book As Workbook, field As Object
+    On Error GoTo Failed
+    notice = "Shipping step could not be completed in the captured Training workbook."
+    If context = "" Or context <> modActivity.CaptureContext() Then Exit Function
+    If controlId = "SHIPPING_OPEN" Then modTS_Shipments.BtnOpenShipmentsForm
+    For Each instance In VBA.UserForms
+        If TypeOf instance Is frmShipmentsTally Then
+            If instance.Visible Then
+                If Not form Is Nothing Then Exit Function
+                Set form = instance
+            End If
+        End If
+    Next instance
+    If form Is Nothing Or context <> modActivity.CaptureContext() Then Exit Function
+    Set book = form.BoundShippingWorkbook
+    If book Is Nothing Then Exit Function
+    If controlId = "SHIPPING_OPEN" And captured Is Nothing Then Set captured = book
+    If Not book Is captured Then Exit Function
+    Select Case controlId
+        Case "SHIPPING_OPEN"
+        Case "SHIPPING_CLOSE": form.Controls("btnClose").Value = True
+        Case "SHIPPING_FIELD_REF": Set field = form.Controls("txtRef")
+        Case "SHIPPING_FIELD_CARRIER": Set field = form.Controls("txtCarrier")
+        Case "SHIPPING_FIELD_QTY": Set field = form.Controls("txtQty")
+        Case Else: Exit Function
+    End Select
+    If Not field Is Nothing Then
+        If Not field.Enabled Or Not field.Visible Or field.Locked Then Exit Function
+        field.SetFocus
+        If Not form.ActiveControl Is field Then Exit Function
+        Select Case interaction
+            Case "VISITED"
+                If Not modShippingFieldBindings.ObserveFocus(form, field, context) Then Exit Function
+            Case "SELECTED"
+                If TypeName(field) <> "ComboBox" Then Exit Function
+                If field.ListCount = 0 Then Exit Function
+                field.ListIndex = -1: field.ListIndex = 0
+            Case "EDITED"
+                If controlId = "SHIPPING_FIELD_QTY" Then
+                    field.Value = IIf(CStr(field.Value) = "1", "2", "1")
+                Else
+                    field.Value = IIf(CStr(field.Value) = "Training example", "Training example 2", "Training example")
+                End If
+            Case Else: Exit Function
+        End Select
+        modActionRecording.LeaveField context
+    End If
+    notice = "": Dispatch = True
+Failed:
+End Function

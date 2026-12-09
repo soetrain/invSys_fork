@@ -137,3 +137,13 @@ Public Function ComponentRows(ByVal items As MSForms.ListBox, ByVal columns As L
     Next rowIndex
     ComponentRows = result
 End Function
+
+Public Function UniqueHeaderName(ByVal prefixText As String, ByVal topPos As Single) As String
+    UniqueHeaderName = prefixText & CStr(CLng(topPos))
+End Function
+
+Public Sub LockTextBox(ByVal txt As MSForms.TextBox)
+    If txt Is Nothing Then Exit Sub
+    txt.Locked = True
+    txt.BackColor = &H8000000F
+End Sub

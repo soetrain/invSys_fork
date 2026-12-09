@@ -46,6 +46,7 @@ Public Function OpenSetup(ByVal context As String, ByVal key As String, ByRef to
     Next step
     If Not mNeedsEntity Then
         snapshot = "": notice = "Review the captured Training target. Start Run applies the reviewed built-in Seed kit."
+        If guide.Exists("Route") Then notice = "Review the captured Training target. Start Run follows the recorded controls using training inputs."
     End If
     If modOperatorStepEvidence.IncludesCompletion(profile("Steps")) Then notice = "Review the Training target. Production Complete Run requires an operator to bind the prepared selection and click Complete Run."
     OpenSetup = True
@@ -92,7 +93,10 @@ Private Function StartAttempt(ByVal context As String, ByVal token As String, By
     Set mRun = modExecutionRunModel.Create(mTarget, context, mGuide, mProfile, mBuilds, mode)
     If Not modExecutionRunStore.Append(mTarget, mRun, mHash, notice) Then mWriteFailed = True: Exit Function
     mEntity = entity
-    If Not modActionRecording.Control(context, "Start", notice) Then EndRun "Blocked", "CAPTURE_UNAVAILABLE", notice: Exit Function
+    Dim captureMode As String
+    captureMode = "Start"
+    If mGuide.Exists("Route") Then captureMode = "StartAutomaticRoute"
+    If Not modActionRecording.Control(context, captureMode, notice) Then EndRun "Blocked", "CAPTURE_UNAVAILABLE", notice: Exit Function
     If Not modRecordingSession.ExecutionEvidence(context, header, observations) Then GoTo Failed
     Set recording = mRun("Recording")
     recording.Add "ActionPathId", header("ActionPathId"): recording.Add "SequenceId", header("SequenceId")
@@ -124,6 +128,7 @@ Public Function BeginStep(ByVal context As String, ByVal token As String, ByRef 
         If binding("Kind") = "Prompt" Then inputs = inputs & mEntity Else inputs = inputs & CStr(binding("Value"))
     Next item
     mBefore = observations.Count: mPending = mRun("Steps").Count + 1
+    If Left$(controlId, 15) = "SHIPPING_FIELD_" And mGuide.Exists("Route") Then inputs = CStr(mGuide("Route")(mPending)("Interaction"))
     stepId = CStr(step("StepId")): mSeedClaimed = False
     notice = "Running: " & CStr(mGuide("Steps")(mPending)("Caption"))
     If controlId = modOperatorStepEvidence.CONTROL_ID Then
@@ -331,6 +336,10 @@ End Function
 
 Private Function PositiveOwnerOutcome(ByVal controlId As String, ByVal outcome As String) As Boolean
     Select Case controlId
+        Case "SHIPPING_OPEN": PositiveOwnerOutcome = (outcome = "OPENED" Or outcome = "REUSED")
+        Case "SHIPPING_CLOSE": PositiveOwnerOutcome = (outcome = "CLOSED")
+        Case "SHIPPING_FIELD_REF", "SHIPPING_FIELD_QTY", "SHIPPING_FIELD_CARRIER"
+            PositiveOwnerOutcome = (outcome = "VISITED" Or outcome = "EDITED" Or outcome = "SELECTED")
         Case "ADMIN_DEMO_SEED": PositiveOwnerOutcome = (outcome = "APPLIED" Or outcome = "UNCHANGED")
         Case "RECEIVING_OPEN": PositiveOwnerOutcome = (outcome = "OPENED" Or outcome = "REUSED")
         Case "RECEIVING_REFRESH": PositiveOwnerOutcome = (outcome = "REFRESHED")
@@ -397,6 +406,12 @@ Public Function Verify(ByVal context As String, ByVal token As String, ByRef tex
     If saved("ContentSha256") <> mHash Then Exit Function
     If Not modRecordingSession.ExecutionEvidence(context, header, observations) Then Exit Function
     If header("RecordType") <> "Close" Or header("SequenceId") <> mRun("Recording")("SequenceId") Then Exit Function
+    If mGuide.Exists("Route") And mGuide("ExpectedConclusion")("TerminalKind") = "None" Then
+        If Not Guard(context, token, notice) Then Exit Function
+        text = modAutomaticGuideProof.Compare(mGuide, saved, header)
+        notice = "Verified against saved automatic run " & saved("RunId") & ", revision " & saved("Revision") & "."
+        Verify = True: Exit Function
+    End If
     pathId = CStr(header("ActionPathId"))
     modPathExpectation.BindRun context, header
     binding = modPathExpectation.SelectionBinding(context, pathId)

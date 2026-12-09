@@ -21,6 +21,7 @@ Private mToken As String
 Private mNeedsEntity As Boolean
 Private mWorkbook As String
 Private mCapturedWorkbook As Workbook
+Private mShippingWorkbook As Workbook
 Private mExecuting As Boolean
 Private mClosing As Boolean
 Private mCloseRequested As Boolean
@@ -85,7 +86,7 @@ Public Function BindSetup(ByVal context As String, ByVal key As String, ByVal to
     If mNeedsEntity Then
         rows = modReceivingExecution.Choices(snapshot)
     Else
-        Me.Controls("lblRunWorkbook").Caption = "Admin will seed the built-in R1 Workflow Kit in the captured Training warehouse."
+        Me.Controls("lblRunWorkbook").Caption = notice
         Me.Controls("lblRunSource").Visible = False: mEntities.Visible = False
     End If
     If modExecutionRun.HasOperatorStep(context, token) Then Me.Controls("lblRunWorkbook").Caption = "In Production, prepare the destination selection and Check In. Bind the selection when its guide step is reached."
@@ -157,6 +158,8 @@ Private Sub DispatchSteps(ByVal allSteps As Boolean)
             Exit Do
         ElseIf controlId = "ADMIN_DEMO_SEED" Then
             delivered = Application.Run("'invSys.Admin.xlam'!modAdminSeedReplay.ApplyBuiltIn", mToken, stepId, inputs)
+        ElseIf Left$(controlId, 9) = "SHIPPING_" Then
+            delivered = modShippingExecution.Dispatch(mContext, controlId, inputs, mShippingWorkbook, notice)
         Else
             delivered = modReceivingExecution.Dispatch(mContext, controlId, inputs, mCapturedWorkbook, mWorkbook, notice)
         End If
@@ -227,7 +230,7 @@ Public Function ReleaseRunner() As Boolean
     If mExecuting Then modExecutionRun.RequestStop mContext, mToken, notice: Exit Function
     If Not modExecutionRun.CloseSetup(mContext, mToken) Then Exit Function
     modProductionOperatorBinding.Clear mToken
-    mClosing = True: Set mLayout = Nothing: Set mCapturedWorkbook = Nothing: mContext = "": mToken = ""
+    mClosing = True: Set mLayout = Nothing: Set mCapturedWorkbook = Nothing: Set mShippingWorkbook = Nothing: mContext = "": mToken = ""
     ReleaseRunner = True
 End Function
 

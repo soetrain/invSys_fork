@@ -113,6 +113,7 @@ Private Sub Finish(ByVal command As String)
     If modActionRecording.Control(mContext, command, notice, CStr(mTitle.Value), CStr(mPurpose.Value)) Then
         Me.Hide
         mOwner.Render
+        If command = "Resume" Then mOwner.ResumeNote
         Set mOwner = Nothing
     Else
         mNotice.Caption = notice

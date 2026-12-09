@@ -313,6 +313,7 @@ param(
     [switch]$CheckShippingActivity,
     [switch]$CheckShippingRecording,
     [switch]$ShippingRecordingLauncherOnly,
+    [switch]$ManualHowToOnly,
     [switch]$ShippingRecordingReopenOnly,
     [switch]$CheckBoxingActivity,
     [switch]$CheckOwnerCommandCompletion,
@@ -344,7 +345,7 @@ param(
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-if($ShippingRecordingReopenOnly){$ShippingRecordingLauncherOnly=$true}
+if($ShippingRecordingReopenOnly -or $ManualHowToOnly){$ShippingRecordingLauncherOnly=$true}
 if($AdminInventoryReceiptScenarioForTest -ne ''){
     if(-not $AdminInventoryEditReceiptPhasesOnly -or $AdminInventoryEditBindingsOnly -or
         $AdminInventoryEditReceiptAllOnly -or $PSBoundParameters['AdminInventoryEditOwnershipOnly']){
@@ -1659,7 +1660,7 @@ function NewFixture([string]$Suffix) {
     New-Item -ItemType Directory -Path $share -Force | Out-Null
     [void](Run 'invSys.Core.xlam' 'modRuntimeWorkbooks.SetCoreDataRootOverride' @($root))
     $creationArgs=@($wh,'Config command fixture','S1','config-admin',$root,$share)
-    if($GuideNasTestLeaf -or $AdminSeedReplayProfile -or $CheckCompleteOperatorBinding -or (($CheckReceivingReplay -or $AdminReconcileIdentityOnly -or $CheckCompleteReplayRefusal -or $CheckWorksheetSelection) -and $Suffix -ceq 'a')){$creationArgs+='Training'}
+    if($GuideNasTestLeaf -or $AdminSeedReplayProfile -or $CheckCompleteOperatorBinding -or (($ManualHowToOnly -or $CheckReceivingReplay -or $AdminReconcileIdentityOnly -or $CheckCompleteReplayRefusal -or $CheckWorksheetSelection) -and $Suffix -ceq 'a')){$creationArgs+='Training'}
     $created=[bool](Run 'invSys.Admin.xlam' 'modAdminConsole.BootstrapWarehouseLocalAdmin' $creationArgs)
     if(-not $created){throw 'Admin Generate Warehouse fixture failed.'}
     $secret=[guid]::NewGuid().ToString('N')
@@ -1687,7 +1688,7 @@ function NewFixture([string]$Suffix) {
             $row.Range.Cells.Item(1,$caps.ListColumns.Item($pair.Key).Index).Value2=$pair.Value
         }
     }
-    if($AdminInventoryGuideOnly -or $AdminAggregationGuideOnly -or $AdminTesterGuidePaths -or $AdminCreateGuidePaths -or $AdminWarehouseRootGuidePaths -or $AdminDirectoryGuidePaths -or $AdminReconcileLocalDiagnostic -or $AdminSeedGuidePaths -or $AdminUsersGuideOnly -or $AdminConsoleGuidePaths -or $AdminVerifyGuidePaths -or $AdminReconcileGuidePaths -or $RunScalePathsForTest -or $CheckGeneralSettingsRecorded -or $RunPrintRecordedOnly -or $RunNextPathsOnly -or $RunCompletePathsOnly -or $RunCheckInPathsOnly -or $RunAllocatePathsOnly -or $RunRefreshPathsOnly -or $RunLoadPathsOnly -or $RunClearPathsOnly -or $RunPresentationPathsOnly -or $CheckGuideDraft -or $CheckOperationsGuidePresentation -or $CheckSettingsDiagnostics -or $CheckProductionLifecyclePresentation -or $CheckProductionInstructionPaths -or $CheckProductionUomPaths -or $CheckProductionComponentPaths -or $CheckProductionRecipeOrderPaths -or $CheckProductionRecipeStructurePaths -or $CheckProductionDesignReadPaths -or $CheckProductionRegulationPaths -or $CheckProductionClosePaths -or $CheckProcessWorksheetPaths -or $CheckProductionAssignmentPaths){
+    if($ManualHowToOnly -or $AdminInventoryGuideOnly -or $AdminAggregationGuideOnly -or $AdminTesterGuidePaths -or $AdminCreateGuidePaths -or $AdminWarehouseRootGuidePaths -or $AdminDirectoryGuidePaths -or $AdminReconcileLocalDiagnostic -or $AdminSeedGuidePaths -or $AdminUsersGuideOnly -or $AdminConsoleGuidePaths -or $AdminVerifyGuidePaths -or $AdminReconcileGuidePaths -or $RunScalePathsForTest -or $CheckGeneralSettingsRecorded -or $RunPrintRecordedOnly -or $RunNextPathsOnly -or $RunCompletePathsOnly -or $RunCheckInPathsOnly -or $RunAllocatePathsOnly -or $RunRefreshPathsOnly -or $RunLoadPathsOnly -or $RunClearPathsOnly -or $RunPresentationPathsOnly -or $CheckGuideDraft -or $CheckOperationsGuidePresentation -or $CheckSettingsDiagnostics -or $CheckProductionLifecyclePresentation -or $CheckProductionInstructionPaths -or $CheckProductionUomPaths -or $CheckProductionComponentPaths -or $CheckProductionRecipeOrderPaths -or $CheckProductionRecipeStructurePaths -or $CheckProductionDesignReadPaths -or $CheckProductionRegulationPaths -or $CheckProductionClosePaths -or $CheckProcessWorksheetPaths -or $CheckProductionAssignmentPaths){
         # Explicit fixture grant: Admin bootstrap does not imply guide maintenance.
         $row=$caps.ListRows.Add()
         foreach($pair in @{UserId='config-admin';Capability='ACTION_PATH_MAINT';WarehouseId=$wh;StationId='S1';Status='Active'}.GetEnumerator()){

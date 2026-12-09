@@ -642,6 +642,7 @@ Public Sub BtnOpenShipmentsForm()
     End If
 
     activityId = modActivity.BeginAction("SHIPPING_OPEN", launchContext, trackingNotice)
+    modRibbonGenerated.CaptureShippingRibbonPoint activityId
     outcome = "FAILED"
     launcherStage = "resolve or provision Shipping workbook"
     If Not modOperationsPrimitiveBridge.OpenOrCreateCurrentRoleOperatorWorkbook( _
@@ -681,7 +682,6 @@ Public Sub BtnOpenShipmentsForm()
             GoTo CleanExit
         End If
     End If
-
     launcherStage = "check Shipping form binding"
     If Not modShippingFormContext.IsCurrent(wb, launchContext, messageText) Then GoTo CleanExit
     If Not modShippingFormContext.CanReuse(mShipmentsLauncherForm) _

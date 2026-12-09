@@ -17,7 +17,9 @@ Public Function OpenDraft(ByVal context As String, ByVal key As String, ByRef to
     token = ""
     If Not modPublishedGuideDraftSource.Read(context, key, guide, records, visible, policyHash, notice, version) Then Exit Function
     notice = "Save an expected conclusion in the guide before configuring execution."
-    If guide("ExpectedConclusion")("TerminalKind") = "None" Then Exit Function
+    If guide("ExpectedConclusion")("TerminalKind") = "None" Then
+        If Not modAutomaticGuideProof.Eligible(guide, notice) Then Exit Function
+    End If
     Set target = modNasConnection.GetCurrentTarget()
     If Not modExecutionProfileStore.Latest(target, guide, saved, notice) Then Exit Function
     Discard

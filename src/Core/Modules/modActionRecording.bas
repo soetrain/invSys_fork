@@ -6,6 +6,32 @@ Public Function Control(ByVal context As String, ByVal command As String, ByRef 
     Control = modRecordingSession.ExecuteCommand(context, command, report, title, purpose)
 End Function
 
+Public Sub ControlPoint(ByVal activityId As String, ByVal name As String, ByVal kind As String, _
+                        ByVal caption As String, ByVal location As String, ByVal order As Long)
+    modManualFieldVisit.ControlPoint activityId, name, kind, caption, location, order
+End Sub
+
+Public Function ManualActive(ByVal context As String) As Boolean
+    ManualActive = modRecordingSession.ManualFor(context)
+End Function
+
+Public Sub VisitField(ByVal context As String, ByVal controlId As String, ByVal name As String, ByVal kind As String, _
+                      ByVal caption As String, ByVal location As String, ByVal tabOrder As Long, ByVal interaction As String)
+    modManualFieldVisit.Visit context, controlId, name, kind, caption, location, tabOrder, interaction
+End Sub
+
+Public Sub LeaveField(ByVal context As String)
+    If modRecordingSession.ManualFor(context) Then modManualFieldVisit.Commit
+End Sub
+
+Public Function NoteTarget(ByVal context As String, ByRef activityId As String, ByRef caption As String, ByRef instruction As String) As Boolean
+    NoteTarget = modRecordingSession.NoteTarget(context, activityId, caption, instruction)
+End Function
+
+Public Function AttachNote(ByVal context As String, ByVal activityId As String, ByVal instruction As String) As Boolean
+    AttachNote = modRecordingSession.AttachNote(context, activityId, instruction)
+End Function
+
 Public Function ReviewDetails(ByVal context As String, ByRef title As String, ByRef purpose As String, ByRef summary As String, ByRef pendingCommand As String) As Boolean
     ReviewDetails = modRecordingSession.ReviewDetails(context, title, purpose, summary, pendingCommand)
 End Function

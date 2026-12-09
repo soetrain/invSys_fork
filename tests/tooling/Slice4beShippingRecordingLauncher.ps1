@@ -27,6 +27,13 @@ Private Property Get IRibbonControl_Context() As Object
 End Property
 '@)
     $form=$project.VBComponents.Item('frmShipmentsTally').CodeModule
+    if($ManualHowToOnly){
+        $module=$project.VBComponents.Item('modTS_Shipments').CodeModule
+        $module.InsertLines($module.CountOfDeclarationLines+1,'Public TestHowToRename As Boolean')
+        $module.AddFromString("Public Sub RenameHowToFieldForTest()`r`n    TestHowToRename = True`r`nEnd Sub")
+        $line=$form.ProcBodyLine('UserForm_Activate',0)
+        $form.InsertLines($line+1,'    If modTS_Shipments.TestHowToRename Then Me.Controls("lblRef").Caption = "Changed shipment reference"')
+    }
     $form.AddFromString(@'
 Public Function TestLauncherWorkbook() As String
     If Me.Visible Then TestLauncherWorkbook = mOperatorWorkbook.FullName
@@ -115,6 +122,12 @@ function Test-ShippingRecordingLauncher($Fixture) {
                 $row.Range.Cells.Item(1,$caps.ListColumns.Item($field.Key).Index).Value2=$field.Value
             }
         }
+        if($ManualHowToOnly){
+            $row=$caps.ListRows.Add()
+            foreach($field in @{UserId='config-admin';Capability='SHIP_POST';WarehouseId=$Fixture.Warehouse;StationId='S1';Status='Active'}.GetEnumerator()){
+                $row.Range.Cells.Item(1,$caps.ListColumns.Item($field.Key).Index).Value2=$field.Value
+            }
+        }
         $auth.Save()
     } finally {$auth.Close($false)}
     SelectTarget $Fixture
@@ -125,6 +138,11 @@ function Test-ShippingRecordingLauncher($Fixture) {
         OpenRecordingViewer
         if((RecordingControl 'Start Recording' 'Click') -cne 'DELIVERED' -or (RecordingControl 'Stop Recording') -cne 'True|True'){throw 'Active recording prerequisite unavailable'}
         $name=$Fixture.Warehouse+'.Shipping.Operator.xlsm'
+        if($ManualHowToOnly){
+            . (Join-Path $PSScriptRoot 'Slice4beManualHowTo.ps1')
+            Test-ManualHowTo $name $Fixture
+            return
+        }
         if($ShippingRecordingReopenOnly){
             . (Join-Path $PSScriptRoot 'Slice4beGuideInputNative.ps1')
             $hostBook.Activate()
